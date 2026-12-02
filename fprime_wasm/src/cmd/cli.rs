@@ -74,7 +74,7 @@ pub struct Init {
 
 #[derive(Args)]
 pub struct Add {
-    /// Sequence name. Becomes `src/bin/<name>.rs` and a `[[bin]]` entry.
+    /// Sequence name. Becomes `src/bin/<name>.rs`, which Cargo builds as a sequence.
     pub name: String,
 }
 

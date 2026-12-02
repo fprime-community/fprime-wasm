@@ -288,7 +288,7 @@ def main() -> int:
     # A stale proc-macro dylib answers for the macro as it was, not as it is.
     print("goto_probe: cargo check (so the proc macro is current)", file=sys.stderr)
     for args in (
-        ["cargo", "check", "-p", "example", "--target", "wasm32v1-none", "--features", "wasm"],
+        ["cargo", "check", "-p", "example", "--target", "wasm32v1-none"],
         ["cargo", "check", "-p", "example", "--tests"],
     ):
         result = subprocess.run(args, cwd=REPO, capture_output=True)

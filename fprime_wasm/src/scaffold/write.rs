@@ -2,7 +2,7 @@
 
 use super::name::valid_name;
 use super::plan::{File, sequence};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use fprime_test::project::Project;
 use std::path::{Path, PathBuf};
 
@@ -54,20 +54,13 @@ fn set_executable(_path: &Path) -> Result<()> {
 pub struct Added {
     pub source: Written,
     pub test: Written,
-    pub declared: bool,
 }
 
-/// Adds a sequence to `project`: writes its source and tests, and declares its `[[bin]]`.
+/// Adds a sequence to `project`: writes its source and tests. Cargo discovers
+/// `src/bin/<name>.rs` on its own, so the manifest is left alone.
 /// Idempotent — a re-run completes whichever parts are missing.
-pub fn add_sequence(project: &mut Project, name: &str) -> Result<Added> {
+pub fn add_sequence(project: &Project, name: &str) -> Result<Added> {
     valid_name(name)?;
-    if project.has_unusable_bin_key() {
-        bail!(
-            "{} has a `bin` key that is not a list of `[[bin]]` tables; fix it before adding a \
-             sequence",
-            project.manifest_path().display()
-        );
-    }
 
     let lib_name = project.name()?.replace('-', "_");
     let source = write(
@@ -89,16 +82,7 @@ pub fn add_sequence(project: &mut Project, name: &str) -> Result<Added> {
         },
     )?;
 
-    let declared = project.declare_sequence(name);
-    if declared {
-        project.save()?;
-    }
-
-    Ok(Added {
-        source,
-        test,
-        declared,
-    })
+    Ok(Added { source, test })
 }
 
 #[cfg(test)]
@@ -142,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn add_sequence_writes_source_tests_and_bin_entry() {
+    fn add_sequence_writes_source_and_tests() {
         let root = temporary(line!());
         std::fs::create_dir_all(&root).expect("temp dir");
         std::fs::write(
@@ -151,27 +135,30 @@ mod tests {
         )
         .expect("manifest");
 
-        let mut project = Project::find(&root).expect("a project");
-        let added = add_sequence(&mut project, "safing").expect("added");
+        let project = Project::find(&root).expect("a project");
+        let added = add_sequence(&project, "safing").expect("added");
         assert_eq!(added.source, Written::Created);
         assert_eq!(added.test, Written::Created);
-        assert!(added.declared);
+        assert!(root.join("src").join("bin").join("safing.rs").is_file());
 
         let test_path = root.join("tests").join("safing.rs");
         assert!(test_path.is_file(), "the tests should be beside the source");
         std::fs::write(&test_path, "// what I decided it should do").expect("edit");
 
         // Re-run: nothing new, and the edit survives.
-        let mut project = Project::find(&root).expect("a project");
-        let again = add_sequence(&mut project, "safing").expect("added again");
+        let project = Project::find(&root).expect("a project");
+        let again = add_sequence(&project, "safing").expect("added again");
         assert_eq!(again.source, Written::Skipped);
         assert_eq!(again.test, Written::Skipped);
-        assert!(!again.declared, "the [[bin]] must not be declared twice");
         assert_eq!(
             std::fs::read_to_string(&test_path).expect("read back"),
             "// what I decided it should do"
         );
-        assert_eq!(project.sequences(), vec!["safing"]);
+        // Cargo discovers the bin, so the manifest is untouched
+        assert_eq!(
+            std::fs::read_to_string(root.join("Cargo.toml")).expect("manifest"),
+            "[package]\nname = \"sequences\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"
+        );
 
         std::fs::remove_dir_all(&root).ok();
     }

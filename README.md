@@ -69,14 +69,11 @@ Besides the six published crates, `crates/` holds what exercises them:
 | [`crates/bench`](crates/bench) | One sequence per command/telemetry/parameter shape |
 | [`crates/wasm_size`](crates/wasm_size) | Measures and compares the size of the sequences `bench` and `example` build |
 
-`example` and `bench` build for `wasm32v1-none` behind a `wasm` feature, so a
-host build of the workspace skips their sequence bins:
-
 ```shell
 cargo build -p fprime-wasm   # the linker the sequences build through
 cargo test --workspace
 cd crates/example
-cargo build --release --features wasm
+cargo build --release
 ```
 
 `.cargo/config.toml` builds the sequences with this checkout's own

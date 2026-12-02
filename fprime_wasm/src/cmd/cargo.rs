@@ -149,10 +149,10 @@ mod tests {
             .profile(Profile::Release)
             .arg("--target")
             .arg("wasm32v1-none")
-            .args(["--features", "wasm"]);
+            .args(["--locked", "--offline"]);
         assert_eq!(
             cargo.display(),
-            "cargo build --release --target wasm32v1-none --features wasm"
+            "cargo build --release --target wasm32v1-none --locked --offline"
         );
     }
 

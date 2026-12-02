@@ -8,8 +8,8 @@ use std::path::Path;
 
 pub fn run(args: &Add) -> Result<()> {
     let cwd = std::env::current_dir().context("could not read the current directory")?;
-    let mut project = Project::find(&cwd)?;
-    let outcome = scaffold::add_sequence(&mut project, &args.name)?;
+    let project = Project::find(&cwd)?;
+    let outcome = scaffold::add_sequence(&project, &args.name)?;
 
     let source = relative(&project, project.sequence_source(&args.name));
     let test = relative(&project, project.test_source(&args.name));
@@ -20,14 +20,8 @@ pub fn run(args: &Add) -> Result<()> {
             Written::Skipped => println!("    keep {} (already present)", path.display()),
         }
     }
-    if outcome.declared {
-        println!("  update Cargo.toml [[bin]] {}", args.name);
-    } else {
-        println!("    keep Cargo.toml ({} already declared)", args.name);
-    }
 
-    let untouched =
-        outcome.source == Written::Skipped && outcome.test == Written::Skipped && !outcome.declared;
+    let untouched = outcome.source == Written::Skipped && outcome.test == Written::Skipped;
     println!();
     if untouched {
         println!("Nothing to do: `{}` is already a sequence.", args.name);
