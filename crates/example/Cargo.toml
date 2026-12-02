@@ -4,12 +4,6 @@ version.workspace = true
 edition.workspace = true
 publish = false
 
-[features]
-# The sequence bins are `#![no_std] #![no_main]` Wasm modules: they cannot link
-# for the host, so a bare `cargo build --workspace` must skip them. This feature
-# is what `required-features` on each `[[bin]]` keys off.
-wasm = []
-
 [dependencies]
 fprime_core = { path = "../../fprime_core" }
 
@@ -20,35 +14,5 @@ fprime_build = { path = "../../fprime_build" }
 fprime_test = { path = "../../fprime_test" }
 
 [lib]
-test = false
-bench = false
-
-[[bin]]
-name = "example"
-required-features = ["wasm"]
-test = false
-bench = false
-
-[[bin]]
-name = "no_op"
-required-features = ["wasm"]
-test = false
-bench = false
-
-[[bin]]
-name = "worker"
-required-features = ["wasm"]
-test = false
-bench = false
-
-[[bin]]
-name = "poller"
-required-features = ["wasm"]
-test = false
-bench = false
-
-[[bin]]
-name = "restrict"
-required-features = ["wasm"]
 test = false
 bench = false

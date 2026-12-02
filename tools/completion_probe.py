@@ -48,9 +48,9 @@ INDEX_TIMEOUT_S = 300
 CURSOR = "<|>"
 
 # Mirrors `fprime_wasm/templates/vscode-settings.json.tmpl`, in the nested form LSP wants.
-# Without `allTargets` and `wasm`, the sequence bins do not load.
+# Without `allTargets`, the sequence bins do not load.
 OPTIONS = {
-    "cargo": {"allTargets": True, "features": ["wasm"]},
+    "cargo": {"allTargets": True},
     "procMacro": {"enable": True},
     "checkOnSave": {"enable": False},
     "completion": {
@@ -385,7 +385,7 @@ def main() -> int:
     # A stale proc-macro dylib answers for the macro as it was, not as it is.
     print("completion_probe: cargo check (so the proc macro is current)", file=sys.stderr)
     for args in (
-        ["cargo", "check", "-p", "example", "--target", "wasm32v1-none", "--features", "wasm"],
+        ["cargo", "check", "-p", "example", "--target", "wasm32v1-none"],
         ["cargo", "check", "-p", "example", "--tests"],
     ):
         result = subprocess.run(args, cwd=REPO, capture_output=True)

@@ -4,7 +4,7 @@ use super::cargo::{Cargo, Profile};
 use super::cli::Build;
 use super::symbols;
 use anyhow::{Context, Result};
-use fprime_test::project::{Project, TARGET, WASM_FEATURE};
+use fprime_test::project::{Project, TARGET};
 
 /// Returns whether cargo succeeded.
 pub fn run(args: &Build) -> Result<bool> {
@@ -20,8 +20,6 @@ pub fn build(project: &Project, profile: Profile, extra: &[String]) -> Result<bo
         .profile(profile)
         .arg("--target")
         .arg(TARGET)
-        .arg("--features")
-        .arg(WASM_FEATURE)
         .args(extra)
         .run_for_executables()?;
     if !succeeded {

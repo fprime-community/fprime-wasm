@@ -123,7 +123,6 @@ mod tests {
     use super::super::LINKER;
     use super::super::fixture::{file, manifest, plan};
     use super::*;
-    use fprime_test::project::WASM_FEATURE;
 
     #[test]
     fn generates_expected_files() {
@@ -172,58 +171,25 @@ mod tests {
     }
 
     #[test]
-    fn manifest_names_crate_and_sequence() {
+    fn manifest_names_crate_and_leaves_bins_to_cargo() {
         let manifest = manifest(&plan());
         assert_eq!(manifest["package"]["name"].as_str(), Some("ref-sequences"));
-        let bins = manifest["bin"]
-            .as_array_of_tables()
-            .expect("[[bin]] should be an array of tables");
-        assert_eq!(bins.len(), 1);
-        assert_eq!(
-            bins.get(0).expect("one bin")["name"].as_str(),
-            Some("startup")
-        );
-    }
-
-    #[test]
-    fn manifest_disables_bin_harnesses() {
-        let manifest = manifest(&plan());
-        let bin = manifest["bin"]
-            .as_array_of_tables()
-            .expect("an array of tables")
-            .get(0)
-            .expect("one bin")
-            .clone();
-        assert_eq!(bin["test"].as_bool(), Some(false));
-        assert_eq!(bin["bench"].as_bool(), Some(false));
+        // `src/bin/startup.rs` is auto-discovered; an explicit `[[bin]]` would only
+        // repeat it, and every later `fprime-wasm add` would have to keep it in step.
+        assert!(manifest.get("bin").is_none(), "no [[bin]] entries");
         assert_eq!(manifest["lib"]["test"].as_bool(), Some(false));
         assert_eq!(manifest["lib"]["bench"].as_bool(), Some(false));
     }
 
     #[test]
-    fn sequences_gated_behind_wasm_feature() {
+    fn sequences_need_no_feature_gate() {
+        // `#[fprime_main]` gives a sequence a host entry point, so the host build
+        // `cargo test` makes of every bin links without one.
         let manifest = manifest(&plan());
         assert!(
-            manifest["features"][WASM_FEATURE].as_array().is_some(),
-            "the `{WASM_FEATURE}` feature must be declared"
+            manifest.get("features").is_none(),
+            "no `[features]`: nothing to gate sequences behind"
         );
-        // Not a default, or a host `cargo build` would try to link the bins.
-        assert!(
-            manifest["features"].get("default").is_none(),
-            "`{WASM_FEATURE}` must not be a default feature"
-        );
-
-        let required: Vec<String> = manifest["bin"]
-            .as_array_of_tables()
-            .expect("an array of tables")
-            .get(0)
-            .expect("one bin")["required-features"]
-            .as_array()
-            .expect("required-features should be an array")
-            .iter()
-            .map(|feature| feature.as_str().unwrap_or_default().to_string())
-            .collect();
-        assert_eq!(required, vec![WASM_FEATURE.to_string()]);
     }
 
     #[test]
