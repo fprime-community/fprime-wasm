@@ -2,7 +2,7 @@
 
 use super::cargo::{Cargo, Profile};
 use super::cli::Build;
-use super::symbols;
+use super::transform;
 use anyhow::{Context, Result};
 use fprime_test::project::{Project, TARGET};
 
@@ -13,8 +13,8 @@ pub fn run(args: &Build) -> Result<bool> {
     build(&project, Profile::from_debug_flag(args.debug), &args.cargo)
 }
 
-/// Compiles the sequences; shared with `test`, which needs them built first. Each
-/// `.wasm` an optimised build gives gets its `.sym` beside it: see [`symbols`].
+/// Compiles the sequences, then runs [`transform::pipeline`] over each `.wasm`; shared
+/// with `test` and `verify`, which need them built first.
 pub fn build(project: &Project, profile: Profile, extra: &[String]) -> Result<bool> {
     let (succeeded, executables) = Cargo::new(project.root(), "build")
         .profile(profile)
@@ -26,15 +26,10 @@ pub fn build(project: &Project, profile: Profile, extra: &[String]) -> Result<bo
         return Ok(false);
     }
 
-    // Only an optimised link splits out symbols; a debug module keeps its DWARF.
-    if profile == Profile::Release {
-        for module in symbols::collect(project.root(), profile.directory(), &executables)? {
-            eprintln!(
-                "warning: no symbols found for {}; `fprime-wasm backtrace` will not resolve \
-                 it. Is `linker = \"fprime-wasm\"` set in `.cargo/config.toml`?",
-                module.display()
-            );
-        }
-    }
+    let build = transform::Build {
+        root: project.root(),
+        profile,
+    };
+    transform::run(&mut transform::pipeline(), &build, &executables)?;
     Ok(true)
 }
