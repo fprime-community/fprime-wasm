@@ -1,8 +1,8 @@
 //! Shelling out to cargo, for the `build` and `test` subcommands.
 
 use anyhow::{Context, Result};
-use std::path::Path;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 /// The profile a subcommand was asked for, as cargo and the artefact path spell it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +91,26 @@ impl Cargo {
     /// How the invocation reads, for the echo and for an error message.
     pub fn display(&self) -> String {
         self.shown.join(" ")
+    }
+
+    /// Runs it with `--message-format=json-render-diagnostics`, which leaves cargo's
+    /// human output on stderr and puts its JSON messages on stdout. Returns whether cargo
+    /// succeeded, and the executables it reported, as it placed them.
+    pub fn run_for_executables(mut self) -> Result<(bool, Vec<PathBuf>)> {
+        println!("     Running `{}`", self.display());
+        let output = self
+            .command
+            .arg("--message-format=json-render-diagnostics")
+            .stderr(Stdio::inherit())
+            .output()
+            .with_context(|| format!("could not run `{}`", self.display()))?;
+        let executables = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|message| message["reason"] == "compiler-artifact")
+            .filter_map(|message| message["executable"].as_str().map(PathBuf::from))
+            .collect();
+        Ok((output.status.success(), executables))
     }
 
     /// Runs it, inheriting stdio. `Ok(false)` means cargo ran and failed; `Err` means
