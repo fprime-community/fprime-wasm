@@ -7,8 +7,8 @@ mod cargo;
 mod cli;
 mod dictionary;
 mod init;
-mod symbols;
 mod test;
+mod transform;
 mod verify;
 mod wasm_opt;
 
