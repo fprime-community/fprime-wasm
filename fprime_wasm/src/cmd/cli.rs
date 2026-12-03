@@ -152,7 +152,7 @@ pub struct Backtrace {
     #[arg(long, value_parser = parse_number, value_delimiter = ',', num_args = 1..)]
     pub pc: Vec<u64>,
 
-    /// The `.wasm` that flew, checked against the one the symbols were built with.
+    /// The `.wasm` that flew, checked against the one the symbols were built for.
     /// Defaults to the one beside the `.sym`.
     #[arg(long, value_name = "PATH")]
     pub module: Option<PathBuf>,

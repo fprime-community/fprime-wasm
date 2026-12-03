@@ -14,27 +14,32 @@ pub fn run(args: &Backtrace) -> Result<bool> {
     let cwd = std::env::current_dir().context("could not read the current directory")?;
     let project = Project::find(&cwd);
     let path = symbol_file(args, project.as_ref().ok())?;
-    let symbols = Symbols::read(&path)
-        .map_err(|err| anyhow!("{err}"))
-        .with_context(|| format!("{} is not a usable symbol file", path.display()))?;
-
-    // A symbol file from another build would name plausible, wrong lines.
-    let module = args
+    let module_path = args
         .module
         .clone()
         .unwrap_or_else(|| path.with_extension("wasm"));
-    match std::fs::read(&module) {
-        Ok(flown) if !symbols.describes(&flown) => bail!(
+    let module = std::fs::read(&module_path).with_context(|| {
+        format!(
+            "could not read {}, the module that flew. Name it with `--module`",
+            module_path.display()
+        )
+    })?;
+    let symbols =
+        std::fs::read(&path).with_context(|| format!("could not read {}", path.display()))?;
+    // A symbol file from another build would name plausible, wrong lines.
+    let symbols = match Symbols::parse(&symbols, &module) {
+        Ok(symbols) => symbols,
+        Err(spacewasm_tools::Error::Mismatch) => bail!(
             "{} is not the module {} was built with. Rebuild both together, and name the \
              symbols that came with the module that flew",
-            module.display(),
+            module_path.display(),
             path.display()
         ),
-        Ok(_) => {}
-        // Beside the `.sym` is only a default; without it the embedded copy stands.
-        Err(_) if args.module.is_none() => {}
-        Err(err) => bail!("could not read {}: {err}", module.display()),
-    }
+        Err(err) => {
+            return Err(anyhow!("{err}"))
+                .with_context(|| format!("{} is not a usable symbol file", path.display()));
+        }
+    };
 
     let resolved = match args.pc.is_empty() {
         true => resolve_offsets(&symbols, &args.offset),
@@ -56,7 +61,7 @@ pub fn run(args: &Backtrace) -> Result<bool> {
                 );
             }
             // One replay maps every PC: the layout is the same for each.
-            let map = fprime_test::interpreter::ir_map(symbols.module(), &limits)?;
+            let map = fprime_test::interpreter::ir_map(&module, &limits)?;
             resolve_pcs(&symbols, &map, &pcs)
         }
     }

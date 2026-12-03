@@ -132,8 +132,9 @@ including inlined callers:
 - `--offset` takes byte offsets into the `.wasm` instead.
 
 Name the sequence to use the current build, or give the path to an archived
-`.sym`. `--module` checks the `.wasm` that actually flew against it, so a
-mismatched pair is refused instead of pointing at the wrong lines.
+`.sym`. The `.wasm` that flew is needed too: the one beside the `.sym` unless
+`--module` names another. A pair built separately is refused instead of pointing at
+the wrong lines.
 
 ## `sequencer.toml`
 

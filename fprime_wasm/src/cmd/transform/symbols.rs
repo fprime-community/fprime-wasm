@@ -3,7 +3,7 @@
 //! The linker writes `<bin>.sym` beside the module it links, in Cargo's build directory;
 //! Cargo copies only the module out to `target/<triple>/<profile>/`, and where it links is
 //! its own business (it moved in Cargo 1.100). So the `.sym` is found by what it holds:
-//! the one whose embedded module is that `.wasm`, byte for byte.
+//! the one whose code hash is that `.wasm`'s.
 
 use super::{Build, Module, Transform};
 use crate::cargo::Profile;
@@ -44,8 +44,9 @@ impl Transform for Symbols {
         walk(search, &mut |path| {
             if found.is_none()
                 && path.file_name().is_some_and(|file| *file == *name)
-                && spacewasm_tools::Symbols::read(path)
-                    .is_ok_and(|symbols| symbols.describes(module.bytes()))
+                && std::fs::read(path).is_ok_and(|symbols| {
+                    spacewasm_tools::Symbols::parse(&symbols, module.bytes()).is_ok()
+                })
             {
                 found = Some(path.to_path_buf());
             }

@@ -498,18 +498,18 @@ dependencies = [
 
 [[package]]
 name = "spacewasm"
-version = "0.8.0-rc.5"
+version = "0.8.0-rc.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da6d24792fd574645e775ab425edfe13243d1d24046af08e7e0fb3615c860585"
+checksum = "13f13ea4aa0f3d8d92a5189cc470b3f4a9e7c674738bb4b65af493d05396577c"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "spacewasm_tools"
-version = "0.8.0-rc.5"
+version = "0.8.0-rc.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bdd201f5869fa8d1a44938b59b777cdb60894eaf95e364d974aef442974f08f"
+checksum = "219db60a877cbf181e967a96317f5043ffc639492f138731cd70577c4b7dfc06"
 dependencies = [
  "addr2line",
  "gimli",
