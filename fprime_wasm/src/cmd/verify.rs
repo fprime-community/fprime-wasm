@@ -11,8 +11,8 @@ use fprime_test::project::{self, Project, TARGET};
 use fprime_wasm::verify;
 use std::path::PathBuf;
 
-/// Returns whether every module passed.
-pub fn run(args: &Verify) -> Result<bool> {
+/// `Err` if a module did not pass.
+pub fn run(args: &Verify) -> Result<()> {
     let cwd = std::env::current_dir().context("could not read the current directory")?;
     // A named path doesn't need a project; only discovery does.
     let project = Project::find(&cwd);
@@ -22,8 +22,13 @@ pub fn run(args: &Verify) -> Result<bool> {
             anyhow::anyhow!("{err:#}. Alternatively, name the .wasm modules to check")
         })?;
         // Build first; a stale module would verify old code.
-        if !args.no_build && !build::build(found, Profile::from_debug_flag(args.debug), &[])? {
-            return Ok(false);
+        if !args.no_build {
+            build::build(
+                found,
+                Profile::from_debug_flag(args.debug),
+                &[],
+                &Default::default(),
+            )?;
         }
         discover(args, found)?
     } else {
@@ -68,11 +73,15 @@ pub fn run(args: &Verify) -> Result<bool> {
             "{}",
             serde_json::to_string_pretty(&run).context("could not serialise the report")?
         );
-        return Ok(failures.is_empty());
+    } else {
+        report(args, &checked, &modules, &failures, &limits, &loaded.source);
     }
-
-    report(args, &checked, &modules, &failures, &limits, &loaded.source);
-    Ok(failures.is_empty())
+    // The report has said what is wrong with each; this only fails the run.
+    match (failures.len(), modules.len()) {
+        (0, _) => Ok(()),
+        (1, 1) => bail!("the module has problems"),
+        (failed, total) => bail!("{failed} of {total} modules have problems"),
+    }
 }
 
 /// Every `.wasm` in the project's build output, when none were named.

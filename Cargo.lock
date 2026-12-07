@@ -179,6 +179,7 @@ dependencies = [
  "serde_json",
  "spacewasm_tools",
  "toml_edit 0.25.15+spec-1.1.0",
+ "wasmparser",
 ]
 
 [[package]]

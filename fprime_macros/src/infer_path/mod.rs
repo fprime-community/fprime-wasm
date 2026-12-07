@@ -24,12 +24,12 @@
 //!
 //! * [`scan`] finds the dictionary names in a token stream, and is the only place raw tokens
 //!   are read.
-//! * [`symbols`] is what a scan resolves them against.
+//! * [`symbols`](mod@symbols) is what a scan resolves them against.
 //! * [`name`] decides how much of a name's qualifier the author wrote.
-//! * [`qualify`] turns a bare name into a `crate::Dict::..` path — pass one of both.
-//! * [`encode`] folds a call whose arguments are all constants into its `Fw::ComBuffer` —
+//! * [`qualify`](mod@qualify) turns a bare name into a `crate::Dict::..` path — pass one of both.
+//! * [`encode`](mod@encode) folds a call whose arguments are all constants into its `Fw::ComBuffer` —
 //!   pass two of `#[fprime]`.
-//! * [`describe`] turns a point into the `Desc` descriptor a test matches on — pass two of
+//! * [`describe`](mod@describe) turns a point into the `Desc` descriptor a test matches on — pass two of
 //!   `#[fprime_test]`.
 
 mod describe;

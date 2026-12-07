@@ -1,6 +1,6 @@
 //! What a test declared, and the subsequence walk over what the sequence did.
 //!
-//! [`Plan`] implements [`Script`] to drive the run live, then [`walk`] re-derives the same
+//! [`Context`] implements [`Script`] to drive the run live, then [`walk`] re-derives the same
 //! match over the recording afterwards, using the same [`Matcher::matches`].
 
 use crate::interpreter::{Call, Outcome, Script};

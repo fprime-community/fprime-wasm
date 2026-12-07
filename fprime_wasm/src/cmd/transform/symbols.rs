@@ -5,35 +5,47 @@
 //! its own business (it moved in Cargo 1.100). So the `.sym` is found by what it holds:
 //! the one whose code hash is that `.wasm`'s.
 
-use super::{Build, Module, Transform};
+use super::{Module, Transform};
 use crate::cargo::Profile;
 use anyhow::{Context, Result};
 use fprime_test::project::TARGET;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[derive(Default)]
 pub struct Symbols {
+    /// The crate root.
+    root: PathBuf,
+    profile: Profile,
     /// Where the linker wrote; `cargo metadata` is asked once per build.
     search: Option<PathBuf>,
 }
 
+impl Symbols {
+    pub fn new(root: &Path, profile: Profile) -> Symbols {
+        Symbols {
+            root: root.to_path_buf(),
+            profile,
+            search: None,
+        }
+    }
+}
+
 impl Transform for Symbols {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "symbols"
     }
 
-    fn apply(&mut self, build: &Build, module: &mut Module) -> Result<()> {
+    fn apply(&mut self, module: &mut Module) -> Result<()> {
         // Only an optimised link splits out symbols; a debug module keeps its DWARF.
-        if build.profile != Profile::Release {
+        if self.profile != Profile::Release {
             return Ok(());
         }
         let search = match &self.search {
             Some(search) => search,
             None => self.search.insert(
-                build_directory(build.root)?
+                build_directory(&self.root)?
                     .join(TARGET)
-                    .join(build.profile.directory()),
+                    .join(self.profile.directory()),
             ),
         };
         let name = format!(
