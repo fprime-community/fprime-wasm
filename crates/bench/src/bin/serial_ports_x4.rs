@@ -1,4 +1,4 @@
-//! Four input ports of the same type, against [`serial_recv_block`]: the marginal
+//! Four input ports of the same type, against `serial_recv_block`: the marginal
 //! cost of one more port once the receive path is already paid for.
 #![no_std]
 #![no_main]

@@ -1,4 +1,4 @@
-//! Dictionary item descriptors for interacting with #[fprime_test]
+//! Dictionary item descriptors for interacting with `#[fprime_test]`
 
 use crate::tree::Qualifier;
 use crate::types::type_name;

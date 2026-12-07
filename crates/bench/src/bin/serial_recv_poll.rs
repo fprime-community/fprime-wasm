@@ -1,4 +1,4 @@
-//! The polling receive, against [`serial_recv_block`]: what the `Option` and the
+//! The polling receive, against `serial_recv_block`: what the `Option` and the
 //! status check cost over a blocking one.
 #![no_std]
 #![no_main]

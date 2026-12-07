@@ -7,6 +7,7 @@ mod cargo;
 mod cli;
 mod dictionary;
 mod init;
+mod link;
 mod test;
 mod transform;
 mod verify;
@@ -19,51 +20,28 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     // A scaffolded project names this binary as Cargo's `linker`, so `spacewasm` need not
     // be installed as well, and the link validates against the interpreter `verify` runs.
+    // rustc passes the linker's arguments alone; they are `link`'s.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    if spacewasm_tools::is_link(&args) {
-        return link(&args);
-    }
-
-    let cli = Cli::parse();
+    let cli = if link::invoked_by_rustc(&args) {
+        Cli::parse_from(link::as_subcommand(args))
+    } else {
+        Cli::parse()
+    };
     let result = match cli.command {
-        Command::Init(args) => init::run(&args).map(|()| true),
-        Command::Add(args) => add::run(&args).map(|()| true),
+        Command::Init(args) => init::run(&args),
+        Command::Add(args) => add::run(&args),
         Command::Build(args) => build::run(&args),
         Command::Test(args) => test::run(&args),
         Command::Verify(args) => verify::run(&args),
         Command::Backtrace(args) => backtrace::run(&args),
+        Command::Transform(args) => transform::command::run(&args),
+        Command::Link(args) => link::run(&args),
     };
 
     match result {
-        Ok(true) => ExitCode::SUCCESS,
-        // A completed check that found problems: reported already, no error to add.
-        Ok(false) => ExitCode::FAILURE,
+        Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("error: {err:#}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-/// Link for the F Prime `[env] FPRIME_VERSION` names, which Cargo passes down through rustc.
-fn link(args: &[std::ffi::OsString]) -> ExitCode {
-    if let Err(err) = wasm_opt::select_for_link(args) {
-        eprintln!("error: {err:#}");
-        return ExitCode::FAILURE;
-    }
-    let release = match fprime_test::fprime::Fprime::configured(None) {
-        Ok(fprime) => fprime.and_then(|fprime| fprime.older_interpreter()),
-        Err(err) => {
-            eprintln!("error: {err:#}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match spacewasm_tools::link_for(args, release) {
-        Ok(true) => ExitCode::SUCCESS,
-        // The linker failed and has said why.
-        Ok(false) => ExitCode::FAILURE,
-        Err(err) => {
-            eprintln!("error: {err}");
             ExitCode::FAILURE
         }
     }

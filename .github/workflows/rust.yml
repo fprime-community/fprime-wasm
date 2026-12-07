@@ -62,6 +62,36 @@ jobs:
           cargo run -p fprime-wasm -- verify \
             target/wasm32v1-none/release/*.wasm
 
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    env:
+      # A broken intra-doc link is a warning by default, so nothing else notices one.
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: docs-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: docs-${{ runner.os }}-
+
+      - name: Document the public API
+        run: cargo doc --workspace --no-deps
+
+      # Module docs link to private items as a map of the crate; those break too.
+      - name: Document the private items
+        run: cargo doc --workspace --no-deps --document-private-items
+
   size:
     name: size
     runs-on: ubuntu-latest

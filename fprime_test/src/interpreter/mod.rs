@@ -6,7 +6,7 @@
 //! into.
 //!
 //! `spacewasm`'s allocator is process-global (`spacewasm::global_allocator!`), so two modules
-//! decoding at once would corrupt it rather than fail cleanly. [`run`] and [`validate`] each
+//! decoding at once would corrupt it rather than fail cleanly. [`run()`] and [`validate`] each
 //! take a lock for their whole duration; libtest's threads queue here instead of running
 //! concurrently.
 

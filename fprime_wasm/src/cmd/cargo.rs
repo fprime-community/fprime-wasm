@@ -94,9 +94,9 @@ impl Cargo {
     }
 
     /// Runs it with `--message-format=json-render-diagnostics`, which leaves cargo's
-    /// human output on stderr and puts its JSON messages on stdout. Returns whether cargo
-    /// succeeded, and the executables it reported, as it placed them.
-    pub fn run_for_executables(mut self) -> Result<(bool, Vec<PathBuf>)> {
+    /// human output on stderr and puts its JSON messages on stdout. Returns the
+    /// executables cargo reported, as it placed them; `Err` if cargo failed.
+    pub fn run_for_executables(mut self) -> Result<Vec<PathBuf>> {
         println!("     Running `{}`", self.display());
         let output = self
             .command
@@ -104,24 +104,29 @@ impl Cargo {
             .stderr(Stdio::inherit())
             .output()
             .with_context(|| format!("could not run `{}`", self.display()))?;
-        let executables = String::from_utf8_lossy(&output.stdout)
+        self.check(output.status)?;
+        Ok(String::from_utf8_lossy(&output.stdout)
             .lines()
             .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
             .filter(|message| message["reason"] == "compiler-artifact")
             .filter_map(|message| message["executable"].as_str().map(PathBuf::from))
-            .collect();
-        Ok((output.status.success(), executables))
+            .collect())
     }
 
-    /// Runs it, inheriting stdio. `Ok(false)` means cargo ran and failed; `Err` means
-    /// it could not be started.
-    pub fn run(mut self) -> Result<bool> {
+    /// Runs it, inheriting stdio. `Err` if it could not be started or failed.
+    pub fn run(mut self) -> Result<()> {
         println!("     Running `{}`", self.display());
         let status = self
             .command
             .status()
             .with_context(|| format!("could not run `{}`", self.display()))?;
-        Ok(status.success())
+        self.check(status)
+    }
+
+    /// Cargo has said why it failed, on stderr; this only says that it did.
+    fn check(&self, status: std::process::ExitStatus) -> Result<()> {
+        anyhow::ensure!(status.success(), "`{}` failed", self.display());
+        Ok(())
     }
 }
 

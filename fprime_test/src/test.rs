@@ -1,4 +1,4 @@
-//! Public facing #[fprime_test] API
+//! Public facing `#[fprime_test]` API
 
 use crate::interpreter::{Limits, Outcome};
 use crate::plan::{Context, Expected, Supplied};

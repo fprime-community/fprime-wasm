@@ -28,6 +28,9 @@ clap = { version = "4.6.7", features = ["derive"] }
 toml_edit = { version = "0.25.15", features = ["serde"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
+# Same wasm-tools release `spacewasm_tools` uses: `split` looks for DWARF, and `header`'s
+# tests read the section back.
+wasmparser = { version = "0.259", default-features = false }
 
 # binaryen's `wasm-opt`, embedded so a release link runs the one this release was tested
 # with. Built by `fprime_wasm_opt/package.sh`; one per host, each `cfg` matching one in

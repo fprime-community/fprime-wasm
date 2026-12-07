@@ -74,21 +74,26 @@ pub fn select_for_link(args: &[OsString]) -> Result<()> {
     if disabled || !optimized(args) {
         return Ok(());
     }
-    let program = match std::env::var_os(ENV_WASM_OPT) {
-        Some(program) => PathBuf::from(program),
-        None => {
-            let (binaryen, files) = EMBEDDED.with_context(|| {
-                format!("no wasm-opt is bundled for this host; set {ENV_WASM_OPT} to one")
-            })?;
-            install(&cache_dir()?.join(binaryen), files)?
-        }
-    };
+    let program = program()?;
     // SAFETY: the linker is single-threaded, and nothing has started a thread yet.
     unsafe {
         std::env::set_var(ENV_WASM_OPT, program);
         std::env::set_var(ENV_WASM_OPT_REQUIRED, "1");
     }
     Ok(())
+}
+
+/// The user's `SPACEWASM_WASM_OPT`, else the embedded one, written out on first use.
+pub fn program() -> Result<PathBuf> {
+    match std::env::var_os(ENV_WASM_OPT) {
+        Some(program) => Ok(PathBuf::from(program)),
+        None => {
+            let (binaryen, files) = EMBEDDED.with_context(|| {
+                format!("no wasm-opt is bundled for this host; set {ENV_WASM_OPT} to one")
+            })?;
+            install(&cache_dir()?.join(binaryen), files)
+        }
+    }
 }
 
 /// `rustc` passes `-O0` for an unoptimised link, which `spacewasm_tools` leaves alone.

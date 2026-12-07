@@ -6,15 +6,15 @@ use super::cli::Test;
 use anyhow::{Context, Result};
 use fprime_test::project::{Project, TEST_PROFILE_ENV};
 
-/// Returns whether the tests passed.
-pub fn run(args: &Test) -> Result<bool> {
+/// `Err` if a test failed.
+pub fn run(args: &Test) -> Result<()> {
     let cwd = std::env::current_dir().context("could not read the current directory")?;
     let project = Project::find(&cwd)?;
     let profile = Profile::from_debug_flag(args.debug);
 
     // Build first; a stale module would test old code.
-    if !args.no_build && !build::build(&project, profile, &[])? {
-        return Ok(false);
+    if !args.no_build {
+        build::build(&project, profile, &[], &Default::default())?;
     }
 
     if !project.test_source_dir().is_dir() {
@@ -26,7 +26,7 @@ pub fn run(args: &Test) -> Result<bool> {
                 .unwrap_or(&project.test_source("<name>"))
                 .display()
         );
-        return Ok(true);
+        return Ok(());
     }
 
     Cargo::new(project.root(), "test")

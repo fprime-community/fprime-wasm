@@ -1,7 +1,7 @@
 //! Decoding and instantiating one module — everything up to the first instruction.
 //!
 //! This is all `fprime-wasm verify` does: a module that loads here is one the on-board
-//! interpreter will accept, sized against the same `Config`. [`super::run`] carries the
+//! interpreter will accept, sized against the same `Config`. [`super::run()`] carries the
 //! same [`Loaded`] on into the entry point.
 
 use super::link::{link_error, unsupported_error};

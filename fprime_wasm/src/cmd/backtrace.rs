@@ -10,7 +10,8 @@ use fprime_test::project::{Project, TARGET};
 use spacewasm_tools::{Resolved, Symbols, resolve_offsets, resolve_pcs};
 use std::path::{Path, PathBuf};
 
-pub fn run(args: &Backtrace) -> Result<bool> {
+/// `Err` if a position has no source recorded, as well as on any other failure.
+pub fn run(args: &Backtrace) -> Result<()> {
     let cwd = std::env::current_dir().context("could not read the current directory")?;
     let project = Project::find(&cwd);
     let path = symbol_file(args, project.as_ref().ok())?;
@@ -68,7 +69,18 @@ pub fn run(args: &Backtrace) -> Result<bool> {
     .map_err(|err| anyhow!("{err}"))?;
 
     print!("{}", render(&resolved));
-    Ok(resolved.iter().all(|entry| !entry.frames.is_empty()))
+    let unresolved = resolved
+        .iter()
+        .filter(|entry| entry.frames.is_empty())
+        .count();
+    match unresolved {
+        0 => Ok(()),
+        1 if resolved.len() == 1 => bail!("the position has no source recorded"),
+        count => bail!(
+            "{count} of {} positions have no source recorded",
+            resolved.len()
+        ),
+    }
 }
 
 /// One block per position; numbered when there is more than one, as a backtrace.
