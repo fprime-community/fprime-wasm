@@ -8,7 +8,7 @@
 
 use crate::tree::Qualifier;
 use crate::types::type_name;
-use crate::util::{split_identifier, str_to_ident, type_name_size};
+use crate::util::{hex_literal, split_identifier, str_to_ident, type_name_size};
 use fprime_dictionary::konst::{ConstArg, ENCODE_SUFFIX, SIZE_SUFFIX};
 use fprime_dictionary::{Command, Dictionary};
 use proc_macro2::Ident;
@@ -152,6 +152,14 @@ fn write_value(plan: &ConstArg, access: &TokenStream, depth: usize) -> TokenStre
             let put = str_to_ident(put);
             let cast = str_to_ident(cast);
             quote! { __offset = #put(&mut __buf, __offset, #access as #cast); }
+        }
+        ConstArg::Bool {
+            true_value,
+            false_value,
+        } => {
+            let true_value = hex_literal(*true_value as u64);
+            let false_value = hex_literal(*false_value as u64);
+            quote! { __offset = put_bool(&mut __buf, __offset, #access, #true_value, #false_value); }
         }
         ConstArg::Str { capacity, prefix } => {
             let capacity = Literal::u32_unsuffixed(*capacity);

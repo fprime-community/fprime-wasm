@@ -43,10 +43,10 @@ fn string_round_trips_through_a_wide_prefix() {
     let mut buffer = [0u8; Wide::SIZE];
     let mut offset = 0usize;
     let hi: Wide = StrTruncate::truncate("hi");
-    hi.serialize_to(&mut buffer, &mut offset);
+    hi.serialize_to(&mut buffer, &mut offset, example::Wire);
     assert_eq!(&buffer[..offset], &[0, 0, 0, 0, 0, 0, 0, 2, b'h', b'i']);
 
-    assert_eq!(Wide::deserialize(&buffer).as_str(), "hi");
+    assert_eq!(Wide::deserialize(&buffer, example::Wire).as_str(), "hi");
 }
 
 /// The dictionary's `String` takes its prefix from `FwSizeStoreType`.
@@ -65,7 +65,7 @@ fn round_trip_on_host() {
     let mut offset = 0usize;
 
     // An enum serialises as its representation type, big-endian.
-    example::Dict::Ref::Choice::BLUE.serialize_to(&mut buffer, &mut offset);
+    example::Dict::Ref::Choice::BLUE.serialize_to(&mut buffer, &mut offset, example::Wire);
     assert_eq!((&buffer[..4], offset), (&[0, 0, 0, 3][..], 4));
 
     // A struct serialises its members in dictionary order.
@@ -74,10 +74,10 @@ fn round_trip_on_host() {
         secondChoice: example::Dict::Ref::Choice::BLUE,
     };
     let mut offset = 0usize;
-    pair.serialize_to(&mut buffer, &mut offset);
+    pair.serialize_to(&mut buffer, &mut offset, example::Wire);
     assert_eq!(&buffer[..8], &[0, 0, 0, 2, 0, 0, 0, 3]);
     assert_eq!(
-        example::Dict::Ref::ChoicePair::deserialize(&buffer).secondChoice,
+        example::Dict::Ref::ChoicePair::deserialize(&buffer, example::Wire).secondChoice,
         example::Dict::Ref::Choice::BLUE
     );
 }
@@ -95,4 +95,63 @@ fn cmd_accessor_aborts_on_host() {
 fn clock_read_aborts_on_host() {
     let mut buffer = [0u8; 11];
     unsafe { example::time::time_read(&mut buffer) };
+}
+
+/// A `bool` goes on the wire as F Prime's `FW_SERIALIZE_TRUE_VALUE` / `FALSE_VALUE`, which
+/// `Fw::SerializeBufferBase` insists on: `0x01` for `true` is a `FORMAT_ERROR` on board. The
+/// fixture exports neither constant, so these are F Prime's defaults.
+#[test]
+fn bool_is_serialized_as_fprime_writes_it() {
+    const N: usize = example::Konst::Ref::typeDemo::SEND_BOOL__size(true);
+    const ON: [u8; N] = example::Konst::Ref::typeDemo::SEND_BOOL__encode::<N>(true);
+    const OFF: [u8; N] = example::Konst::Ref::typeDemo::SEND_BOOL__encode::<N>(false);
+    assert_eq!(ON, [0x10, 0x00, 0x50, 0x18, 0xFF]);
+    assert_eq!(OFF, [0x10, 0x00, 0x50, 0x18, 0x00]);
+
+    // The runtime accessor's path, through `Serializable`, agrees with the const encoder.
+    let flags: example::Dict::Ref::DpDemo::BooleanArray = [true, false];
+    let mut buffer = [0u8; 2];
+    let mut offset = 0usize;
+    flags.serialize_to(&mut buffer, &mut offset, example::Wire);
+    assert_eq!(buffer, [0xFF, 0x00]);
+    assert_eq!(
+        example::Dict::Ref::DpDemo::BooleanArray::deserialize(&buffer, example::Wire),
+        [true, false]
+    );
+}
+
+/// `Wire` reads the dictionary's `FW_SERIALIZE_TRUE_VALUE` / `FALSE_VALUE`, which `Dict` always
+/// has: the fixture exports neither, so these are F Prime's defaults, typed as FPP exports them.
+#[test]
+fn wire_uses_the_dictionary_constants() {
+    use example::WireFormat;
+
+    let (on, off): (u64, u64) = (
+        example::Dict::FW_SERIALIZE_TRUE_VALUE,
+        example::Dict::FW_SERIALIZE_FALSE_VALUE,
+    );
+    assert_eq!((on, off), (0xFF, 0x00));
+    assert_eq!(example::Wire.bool_true() as u64, on);
+    assert_eq!(example::Wire.bool_false() as u64, off);
+}
+
+/// Any byte but the two the dictionary names is refused, as F Prime refuses it.
+#[test]
+#[should_panic(expected = "fprime_v1.panic was called in a host build")]
+fn bool_refuses_other_bytes() {
+    let _ = bool::deserialize(&[0x01], example::Wire);
+}
+
+/// A dictionary that overrides the encoding is followed, not F Prime's defaults.
+#[test]
+fn bool_follows_the_wire_format() {
+    let wire = example::BoolEncoding {
+        true_value: 0x01,
+        false_value: 0x00,
+    };
+    let mut buffer = [0u8; 1];
+    let mut offset = 0usize;
+    true.serialize_to(&mut buffer, &mut offset, wire);
+    assert_eq!(buffer, [0x01]);
+    assert!(bool::deserialize(&buffer, wire));
 }

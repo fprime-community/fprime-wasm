@@ -29,7 +29,7 @@ pub(crate) fn command(attr: TokenStream, item: TokenStream) -> syn::Result<Token
                 let name = &arg.pat;
                 let wire = &arg.ty;
                 serialize.push(quote_spanned! { span =>
-                    <#wire>::serialize_str(#name, __encoded, &mut __offset);
+                    <#wire>::serialize_str(#name, __encoded, &mut __offset, crate::Wire);
                 });
 
                 let ty_span = arg.ty.span();
@@ -38,7 +38,7 @@ pub(crate) fn command(attr: TokenStream, item: TokenStream) -> syn::Result<Token
             false => {
                 let name = &arg.pat;
                 serialize.push(quote_spanned! { span =>
-                    #name.serialize_to(__encoded, &mut __offset);
+                    #name.serialize_to(__encoded, &mut __offset, crate::Wire);
                 });
             }
         }
@@ -58,7 +58,7 @@ pub(crate) fn command(attr: TokenStream, item: TokenStream) -> syn::Result<Token
 
             let mut __offset: usize = 0;
             let __opcode: FwOpcodeType = #opcode;
-            __opcode.serialize_to(__encoded, &mut __offset);
+            __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
             #(#serialize)*
 
             unsafe { command(__encoded.get_unchecked(0..__offset)) }

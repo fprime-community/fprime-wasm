@@ -28,6 +28,13 @@ pub enum ConstArg {
         cast: &'static str,
     },
 
+    /// `put_bool(&mut buf, offset, <access>, <true_value>, <false_value>)`, the two bytes
+    /// being the dictionary's `FW_SERIALIZE_TRUE_VALUE` and `FW_SERIALIZE_FALSE_VALUE`.
+    Bool {
+        true_value: u8,
+        false_value: u8,
+    },
+
     /// `put_str(&mut buf, offset, <access>, <capacity>, <prefix>)`, `prefix` being the
     /// width in bytes of the `FwSizeStoreType` length.
     Str {
@@ -109,11 +116,15 @@ impl Dictionary {
                     crate::FloatKind::F64 => "put_f64",
                 },
             }),
-            // `Serializable for bool` writes a single 0 or 1 byte.
-            TypeName::Bool => Some(ConstArg::Cast {
-                put: "put_u8",
-                cast: "u8",
-            }),
+            // One byte, the dictionary's `FW_SERIALIZE_TRUE_VALUE` or `FALSE_VALUE`, as
+            // `Serializable for bool` writes it.
+            TypeName::Bool => {
+                let encoding = self.bool_encoding();
+                Some(ConstArg::Bool {
+                    true_value: encoding.true_value,
+                    false_value: encoding.false_value,
+                })
+            }
             TypeName::String { size } => strings.then(|| ConstArg::Str {
                 capacity: *size,
                 prefix: self.size_store_bytes(),

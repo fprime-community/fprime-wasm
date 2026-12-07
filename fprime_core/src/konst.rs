@@ -37,6 +37,18 @@ put_be!(put_i64, i64);
 put_be!(put_f32, f32);
 put_be!(put_f64, f64);
 
+/// A `bool` at `offset` as `true_value` or `false_value`, the dictionary's
+/// `FW_SERIALIZE_TRUE_VALUE` and `FW_SERIALIZE_FALSE_VALUE`, returning the offset past it.
+pub const fn put_bool(
+    to: &mut [u8],
+    offset: usize,
+    value: bool,
+    true_value: u8,
+    false_value: u8,
+) -> usize {
+    put_u8(to, offset, if value { true_value } else { false_value })
+}
+
 /// The length of `s` in a `string size cap` field: the `prefix`-byte
 /// `FwSizeStoreType` length plus the bytes that survive truncation.
 pub const fn str_len(s: &str, cap: usize, prefix: usize) -> usize {

@@ -3,7 +3,7 @@ use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 use core::ops::{Deref, DerefMut};
 
-use crate::Serializable;
+use crate::{Serializable, WireFormat};
 
 /// Stack-backed string of capacity `N` whose length goes on the wire as a `P`.
 ///
@@ -122,13 +122,13 @@ impl<const N: usize, P: StringPrefixType> String<N, P> {
     ///
     /// The command accessors use this so a caller can pass a `&str` straight through.
     #[inline(always)]
-    pub fn serialize_str(s: &str, to: &mut [u8], offset: &mut usize) {
+    pub fn serialize_str<W: WireFormat>(s: &str, to: &mut [u8], offset: &mut usize, wire: W) {
         let bytes = s.as_bytes();
         let n = core::cmp::min(bytes.len(), N);
         let Ok(prefix) = P::try_from(n) else {
             crate::panic(crate::PanicCode::TooLargeForPrefix);
         };
-        prefix.serialize_to(to, offset);
+        prefix.serialize_to(to, offset, wire);
 
         let Some(dst) = to.get_mut(*offset..*offset + n) else {
             crate::panic(crate::PanicCode::Truncated)
@@ -256,12 +256,12 @@ impl<const N: usize, P: StringPrefixType> Serializable for String<N, P> {
     const SIZE: usize = P::SIZE + N;
 
     #[inline(always)]
-    fn serialize_to(&self, to: &mut [u8], offset: &mut usize) {
-        Self::serialize_str(self.as_str(), to, offset)
+    fn serialize_to<W: WireFormat>(&self, to: &mut [u8], offset: &mut usize, wire: W) {
+        Self::serialize_str(self.as_str(), to, offset, wire)
     }
 
-    fn deserialize_from(from: &[u8], offset: &mut usize) -> Self {
-        let Ok(n) = P::deserialize_from(from, offset).try_into() else {
+    fn deserialize_from<W: WireFormat>(from: &[u8], offset: &mut usize, wire: W) -> Self {
+        let Ok(n) = P::deserialize_from(from, offset, wire).try_into() else {
             crate::panic(crate::PanicCode::TooLargeForPrefix);
         };
 

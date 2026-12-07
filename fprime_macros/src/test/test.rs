@@ -40,7 +40,7 @@ fn command_without_arguments() {
 
                 let mut __offset: usize = 0;
                 let __opcode: FwOpcodeType = 0x1000000;
-                __opcode.serialize_to(__encoded, &mut __offset);
+                __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
 
                 unsafe { command(__encoded.get_unchecked(0..__offset)) }
             }
@@ -76,9 +76,9 @@ fn command_serializes_arguments_in_order() {
 
                 let mut __offset: usize = 0;
                 let __opcode: FwOpcodeType = 0x1000002;
-                __opcode.serialize_to(__encoded, &mut __offset);
-                arg1.serialize_to(__encoded, &mut __offset);
-                arg2.serialize_to(__encoded, &mut __offset);
+                __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
+                arg1.serialize_to(__encoded, &mut __offset, crate::Wire);
+                arg2.serialize_to(__encoded, &mut __offset, crate::Wire);
 
                 unsafe { command(__encoded.get_unchecked(0..__offset)) }
             }
@@ -108,8 +108,8 @@ fn command_truncates_string_arguments() {
 
                 let mut __offset: usize = 0;
                 let __opcode: FwOpcodeType = 0x1000001;
-                __opcode.serialize_to(__encoded, &mut __offset);
-                <crate::String<40> >::serialize_str(arg1, __encoded, &mut __offset);
+                __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
+                <crate::String<40> >::serialize_str(arg1, __encoded, &mut __offset, crate::Wire);
 
                 unsafe { command(__encoded.get_unchecked(0..__offset)) }
             }
@@ -138,8 +138,8 @@ fn command_passes_modeled_string_by_value() {
 
                 let mut __offset: usize = 0;
                 let __opcode: FwOpcodeType = 0x1;
-                __opcode.serialize_to(__encoded, &mut __offset);
-                arg1.serialize_to(__encoded, &mut __offset);
+                __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
+                arg1.serialize_to(__encoded, &mut __offset, crate::Wire);
 
                 unsafe { command(__encoded.get_unchecked(0..__offset)) }
             }
@@ -184,8 +184,8 @@ fn telemetry_channel() {
                 };
 
                 (
-                    <u32 as Serializable>::deserialize(__value),
-                    <super::Dict::Fw::TimeValue as Serializable>::deserialize(__time)
+                    <u32 as Serializable>::deserialize(__value, crate::Wire),
+                    <super::Dict::Fw::TimeValue as Serializable>::deserialize(__time, crate::Wire)
                 )
             }
         },
@@ -214,7 +214,7 @@ fn parameter() {
                     parameter(0x10022000, &mut __value)
                 };
 
-                <crate::Dict::Ref::Choice as Serializable>::deserialize(&__value)
+                <crate::Dict::Ref::Choice as Serializable>::deserialize(&__value, crate::Wire)
             }
         },
     )

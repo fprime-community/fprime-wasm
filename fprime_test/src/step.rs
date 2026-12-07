@@ -11,6 +11,7 @@
 //! any arguments, `cmd(0x10).args(&[0x01])` only that exact payload.
 
 use crate::interpreter::Call;
+use fprime_core::BoolEncoding;
 use fprime_core::desc::{Cmd, CmdDesc, Response};
 use std::panic::Location;
 
@@ -493,18 +494,15 @@ pub fn serial_send(port: i32) -> SerialSendMatch {
 
 pub struct SerialSendMatch {
     port: i32,
-    data: Option<Vec<u8>>,
+    /// Serialized once the test it is added to says how: a `bool` is the dictionary's byte.
+    data: Option<Box<dyn FnOnce(BoolEncoding) -> Vec<u8>>>,
     len: Option<u32>,
 }
 
 impl SerialSendMatch {
-    /// Exactly this value, for a port a sequence drives through `Sender<T, N>`.
-    pub fn of<S: fprime_core::Serializable>(mut self, value: S) -> Self {
-        let mut buffer = vec![0u8; S::SIZE];
-        let mut offset = 0;
-        value.serialize_to(&mut buffer, &mut offset);
-        buffer.truncate(offset);
-        self.data = Some(buffer);
+    /// Exactly this value, for a port a sequence drives through `Sender<T, N, W>`.
+    pub fn of<S: fprime_core::Serializable + 'static>(mut self, value: S) -> Self {
+        self.data = Some(Box::new(move |format| crate::test::wire(value, format)));
         self
     }
 
@@ -515,10 +513,10 @@ impl SerialSendMatch {
 }
 
 impl SerialSendMatch {
-    pub(crate) fn into_matcher(self) -> Matcher {
+    pub(crate) fn into_matcher(self, format: BoolEncoding) -> Matcher {
         Matcher::SerialSend {
             port: self.port,
-            data: self.data,
+            data: self.data.map(|data| data(format)),
             len: self.len,
         }
     }
@@ -725,17 +723,43 @@ mod tests {
             payload: vec![0, 0, 0, 2],
         };
 
-        assert!(serial_send(0).into_matcher().matches(&sent));
-        assert!(serial_send(0).of(2u32).into_matcher().matches(&sent));
         assert!(
-            !serial_send(0).of(1u32).into_matcher().matches(&sent),
+            serial_send(0)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent)
+        );
+        assert!(
+            serial_send(0)
+                .of(2u32)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent)
+        );
+        assert!(
+            !serial_send(0)
+                .of(1u32)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent),
             "a different value of the same width is a different message"
         );
         // A width-only assertion is still available when that is the point.
-        assert!(serial_send(0).of_len(4).into_matcher().matches(&sent));
-        assert!(!serial_send(0).of_len(8).into_matcher().matches(&sent));
+        assert!(
+            serial_send(0)
+                .of_len(4)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent)
+        );
+        assert!(
+            !serial_send(0)
+                .of_len(8)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent)
+        );
         // And a port is never confused with another.
-        assert!(!serial_send(1).into_matcher().matches(&sent));
+        assert!(
+            !serial_send(1)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .matches(&sent)
+        );
     }
 
     #[test]
@@ -827,7 +851,10 @@ mod tests {
         // The surfaces added for the long-running case render too, or a failure on one of them
         // would show an empty step.
         for text in [
-            serial_send(0).of(1u8).into_matcher().describe(),
+            serial_send(0)
+                .of(1u8)
+                .into_matcher(BoolEncoding::FPRIME_DEFAULT)
+                .describe(),
             serial_recv(1)
                 .blocking()
                 .finding_nothing()

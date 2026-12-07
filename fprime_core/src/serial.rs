@@ -3,11 +3,12 @@ use core::marker::PhantomData;
 
 use crate::abi;
 
-use crate::Serializable;
+use crate::{Serializable, WireFormat};
 
-pub struct Queue<T: Serializable, const N: usize> {
+pub struct Queue<T: Serializable, const N: usize, W: WireFormat> {
     index: i32,
     buffer: [u8; N],
+    wire: W,
     data: PhantomData<T>,
 }
 
@@ -21,20 +22,28 @@ pub struct Queue<T: Serializable, const N: usize> {
 /// The buffer is sized from `T`, so the wire width is never yours to write down.
 /// This is how to build one: [`Queue::new`] takes that width as a second
 /// parameter and has nothing to infer it from.
+///
+/// Values are read as the dictionary's `Wire` serializes them. The macro finds it through the
+/// sequence crate's `use <crate>::*;`, so a module without that import gets ``cannot find
+/// value `__fprime_serial_needs_the_sequence_crate_glob_import` ``.
 #[macro_export]
 macro_rules! serial_in {
     ($t:ty, $index:expr) => {
-        $crate::Queue::<$t, { <$t as $crate::Serializable>::SIZE }>::new($index)
+        $crate::Queue::<$t, { <$t as $crate::Serializable>::SIZE }, _>::new(
+            $index,
+            __fprime_serial_needs_the_sequence_crate_glob_import,
+        )
     };
 }
 
-impl<T: Serializable, const N: usize> Queue<T, N> {
-    pub fn new(index: i32) -> Queue<T, N> {
+impl<T: Serializable, const N: usize, W: WireFormat> Queue<T, N, W> {
+    pub fn new(index: i32, wire: W) -> Queue<T, N, W> {
         const { assert!(N == T::SIZE) };
 
         Queue {
             index,
             buffer: [0; N],
+            wire,
             data: Default::default(),
         }
     }
@@ -52,7 +61,7 @@ impl<T: Serializable, const N: usize> Queue<T, N> {
             )
         };
 
-        T::deserialize(&self.buffer[0..(written as usize)])
+        T::deserialize(&self.buffer[0..(written as usize)], self.wire)
     }
 
     pub fn recv_poll(&self) -> Option<T> {
@@ -69,16 +78,20 @@ impl<T: Serializable, const N: usize> Queue<T, N> {
         };
 
         if status == 0 {
-            Some(T::deserialize(&self.buffer[0..(written as usize)]))
+            Some(T::deserialize(
+                &self.buffer[0..(written as usize)],
+                self.wire,
+            ))
         } else {
             None
         }
     }
 }
 
-pub struct Sender<T: Serializable, const N: usize> {
+pub struct Sender<T: Serializable, const N: usize, W: WireFormat> {
     index: i32,
     buffer: UnsafeCell<[u8; N]>,
+    wire: W,
     data: PhantomData<T>,
 }
 
@@ -89,21 +102,25 @@ pub struct Sender<T: Serializable, const N: usize> {
 /// outbox.send(1);
 /// ```
 ///
-/// The counterpart of [`serial_in!`], and sized the same way.
+/// The counterpart of [`serial_in!`], and sized and serialized the same way.
 #[macro_export]
 macro_rules! serial_out {
     ($t:ty, $index:expr) => {
-        $crate::Sender::<$t, { <$t as $crate::Serializable>::SIZE }>::new($index)
+        $crate::Sender::<$t, { <$t as $crate::Serializable>::SIZE }, _>::new(
+            $index,
+            __fprime_serial_needs_the_sequence_crate_glob_import,
+        )
     };
 }
 
-impl<T: Serializable, const N: usize> Sender<T, N> {
-    pub fn new(index: i32) -> Sender<T, N> {
+impl<T: Serializable, const N: usize, W: WireFormat> Sender<T, N, W> {
+    pub fn new(index: i32, wire: W) -> Sender<T, N, W> {
         const { assert!(N == T::SIZE) };
 
         Sender {
             index,
             buffer: UnsafeCell::new([0; N]),
+            wire,
             data: Default::default(),
         }
     }
@@ -114,7 +131,7 @@ impl<T: Serializable, const N: usize> Sender<T, N> {
         // SAFETY: a guest is single-threaded and the borrow does not outlive this call, so
         // nothing else can hold a reference to the buffer while this one is live.
         let buffer = unsafe { &mut *self.buffer.get() };
-        value.serialize_to(buffer, &mut size);
+        value.serialize_to(buffer, &mut size, self.wire);
 
         unsafe { abi::serial_send(self.index, buffer.as_ptr() as u32, size as u32) };
     }
