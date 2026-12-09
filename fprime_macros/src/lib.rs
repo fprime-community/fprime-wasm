@@ -40,7 +40,8 @@ pub fn derive_serializable(input: TokenStream) -> TokenStream {
 ///
 /// The expansion encodes the command into the enclosing module's `__SCRATCH`
 /// buffer, so it requires `__SCRATCH`, `__SCRATCH_SIZE` and the dictionary's
-/// `FwOpcodeType` to be in scope alongside `fprime_core`'s prelude.
+/// `FwOpcodeType` to be in scope alongside `fprime_core`'s prelude, and the
+/// dictionary's `Wire` at the crate root.
 #[proc_macro_attribute]
 pub fn fprime_command(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand(command::command(attr.into(), item.into()))

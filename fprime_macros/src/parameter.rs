@@ -24,7 +24,7 @@ pub(crate) fn parameter(attr: TokenStream, item: TokenStream) -> syn::Result<Tok
                 parameter(#id, &mut __value)
             };
 
-            <#value as Serializable>::deserialize(&__value)
+            <#value as Serializable>::deserialize(&__value, crate::Wire)
         }
     };
 

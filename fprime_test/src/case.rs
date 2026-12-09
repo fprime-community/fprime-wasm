@@ -29,6 +29,9 @@ pub struct Case {
     /// `#[fprime_test(limits = "...")]`: a `sequencer.toml` relative to [`Self::manifest_dir`],
     /// as the author wrote it. `None` is the project's own.
     pub limits: Option<&'static str>,
+    /// How the dictionary serializes a `bool`: the sequence crate's generated `Wire`, so the
+    /// bytes a test supplies are the bytes the sequence was built to read.
+    pub wire: fprime_core::BoolEncoding,
 }
 
 /// Reject a plan that cannot mean anything: `stop_after_last_step` with no steps, or without
@@ -61,7 +64,7 @@ fn coherent(test: &Test) -> anyhow::Result<()> {
 /// Build the plan, run the sequence, and fail the test if they disagree.
 #[track_caller]
 pub fn run(case: Case, body: impl FnOnce(Test)) {
-    let test = Test::new();
+    let test = Test::new(case.wire);
     body(test.clone());
 
     if let Err(err) = coherent(&test) {

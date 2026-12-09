@@ -58,9 +58,10 @@ fn cmd_size(dictionary: &Dictionary, cmd: &Command) -> usize {
 }
 
 /// The crate-root items every accessor leans on: the scratch buffers, the dictionary's
-/// `String`, `now()` and `TimeValue`'s ordering.
+/// `String` and `Wire`, `now()` and `TimeValue`'s ordering.
 pub(crate) fn global_helpers(dictionary: &Dictionary) -> TokenStream {
     let memory = global_memory(dictionary);
+    let wire = wire_format(dictionary);
     let now = time_now();
     let cmp = time_cmp();
 
@@ -71,6 +72,8 @@ pub(crate) fn global_helpers(dictionary: &Dictionary) -> TokenStream {
         #memory
 
         pub type String<const N: usize> = fprime_core::String<N, crate::Dict::FwSizeStoreType>;
+
+        #wire
 
         #now
         #cmp
@@ -103,6 +106,43 @@ fn global_memory(dictionary: &Dictionary) -> TokenStream {
     }
 }
 
+/// `Wire`, the dictionary's answer to how F Prime serializes what its configuration decides
+/// without changing sizes: a `bool` as `FW_SERIALIZE_TRUE_VALUE` or `FW_SERIALIZE_FALSE_VALUE`, which are always in
+/// `Dict`, the dictionary's own or F Prime's defaults.
+///
+/// Also `__fprime_serial_needs_the_sequence_crate_glob_import`, the name `serial_in!` and
+/// `serial_out!` reach `Wire` by: it turns a missing `use <crate>::*;` into an error that
+/// says so.
+fn wire_format(dictionary: &Dictionary) -> TokenStream {
+    // Checked here, so a constant that does not fit a byte fails the build, not the cast.
+    dictionary.bool_encoding();
+
+    let true_value = str_to_ident(fprime_dictionary::SERIALIZE_TRUE_VALUE);
+    let false_value = str_to_ident(fprime_dictionary::SERIALIZE_FALSE_VALUE);
+
+    quote! {
+        /// How this dictionary's F Prime serializes what its configuration decides without
+        /// changing sizes, today a `bool`: what every `Serializable` call takes.
+        #[derive(Clone, Copy, Debug, Default)]
+        pub struct Wire;
+
+        impl fprime_core::WireFormat for Wire {
+            #[inline(always)]
+            fn bool_true(self) -> u8 {
+                crate::Dict::#true_value as u8
+            }
+
+            #[inline(always)]
+            fn bool_false(self) -> u8 {
+                crate::Dict::#false_value as u8
+            }
+        }
+
+        #[doc(hidden)]
+        pub use Wire as __fprime_serial_needs_the_sequence_crate_glob_import;
+    }
+}
+
 fn time_now() -> TokenStream {
     quote! {
         pub fn now() -> crate::Dict::Fw::TimeValue {
@@ -112,7 +152,7 @@ fn time_now() -> TokenStream {
                 fprime_core::time::time_read(&mut buf);
             }
 
-            crate::Dict::Fw::TimeValue::deserialize(&buf)
+            crate::Dict::Fw::TimeValue::deserialize(&buf, crate::Wire)
         }
     }
 }

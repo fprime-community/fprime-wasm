@@ -4,8 +4,8 @@ use crate::interpreter::{Limits, Outcome};
 use crate::plan::{Context, Expected, Supplied};
 use crate::step::{Effect, IntoCommand, Matcher, SerialRecvMatch, SerialSendMatch};
 use crate::step::{SleepMatch, Step, Where};
-use fprime_core::Serializable;
 use fprime_core::desc::{Chan, IntoWire, Prm, Response};
+use fprime_core::{BoolEncoding, Serializable};
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -14,12 +14,15 @@ use std::rc::Rc;
 #[derive(Clone)]
 pub struct Test {
     pub(crate) plan: Rc<RefCell<Context>>,
+    /// How the dictionary serializes a `bool`, for every value a test supplies or expects.
+    pub(crate) wire: BoolEncoding,
 }
 
 impl Test {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(wire: BoolEncoding) -> Self {
         Test {
             plan: Rc::new(RefCell::new(Context::default())),
+            wire,
         }
     }
 }
@@ -29,10 +32,10 @@ impl Test {
 /// The buffer is exactly `Serializable::SIZE`, which is what guarantees `serialize_to` cannot
 /// take its `PanicCode::Truncated` arm and abort the whole test binary. A string writes less
 /// than that, so only what it wrote is served.
-fn wire<I: Serializable>(value: I) -> Vec<u8> {
+pub(crate) fn wire<I: Serializable>(value: I, format: BoolEncoding) -> Vec<u8> {
     let mut buffer = vec![0u8; I::SIZE];
     let mut offset = 0;
-    value.serialize_to(&mut buffer, &mut offset);
+    value.serialize_to(&mut buffer, &mut offset, format);
     buffer.truncate(offset);
     buffer
 }
@@ -57,7 +60,7 @@ impl Test {
     ) -> &Self {
         let value = value.into_wire();
         let shown = shown(&value);
-        let bytes = wire(value);
+        let bytes = wire(value, self.wire);
         self.plan.borrow_mut().give_telemetry(
             chan.id,
             vec![bytes],
@@ -84,7 +87,10 @@ impl Test {
     ) -> &Self {
         let values = values.map(IntoWire::into_wire);
         let shown = values.iter().map(shown).collect::<Vec<_>>().join(", ");
-        let bytes = values.into_iter().map(wire).collect();
+        let bytes = values
+            .into_iter()
+            .map(|value| wire(value, self.wire))
+            .collect();
         self.plan.borrow_mut().give_telemetry(
             chan.id,
             bytes,
@@ -110,7 +116,7 @@ impl Test {
     ) -> &Self {
         let value = value.into_wire();
         let shown = shown(&value);
-        let bytes = wire(value);
+        let bytes = wire(value, self.wire);
         self.plan.borrow_mut().give_parameter(
             prm.id,
             vec![bytes],
@@ -136,7 +142,10 @@ impl Test {
     ) -> &Self {
         let values = values.map(IntoWire::into_wire);
         let shown = values.iter().map(shown).collect::<Vec<_>>().join(", ");
-        let bytes = values.into_iter().map(wire).collect();
+        let bytes = values
+            .into_iter()
+            .map(|value| wire(value, self.wire))
+            .collect();
         self.plan.borrow_mut().give_parameter(
             prm.id,
             bytes,
@@ -151,13 +160,15 @@ impl Test {
     }
 
     /// A value waiting on a serial input port, for a port a sequence reads through
-    /// `Queue<T, N>`. Repeatable: delivered in order, one per receive.
+    /// `Queue<T, N, W>`. Repeatable: delivered in order, one per receive.
     ///
     /// ```ignore
     /// t.initial_serial(0, 100u32);
     /// ```
     pub fn initial_serial<S: Serializable>(&self, port: i32, value: S) -> &Self {
-        self.plan.borrow_mut().queue_serial(port, wire(value));
+        self.plan
+            .borrow_mut()
+            .queue_serial(port, wire(value, self.wire));
         self
     }
 
@@ -397,7 +408,7 @@ impl Test {
     /// ```
     #[track_caller]
     pub fn expect_serial_send(&self, step: SerialSendMatch) -> Pending<'_> {
-        self.add_step(step.into_matcher())
+        self.add_step(step.into_matcher(self.wire))
     }
 
     /// A send on a serial output port that must never happen.
@@ -407,7 +418,7 @@ impl Test {
     /// ```
     #[track_caller]
     pub fn never_serial_send(&self, step: SerialSendMatch) -> &Self {
-        self.add_forbidden(step.into_matcher())
+        self.add_forbidden(step.into_matcher(self.wire))
     }
 
     /// The next receive on a serial input port.
@@ -620,7 +631,7 @@ impl<'a> Pending<'a> {
     /// t.expect_command(Ref.power.PWR_OFF()).sets_telemetry(Ref.power.State, OFF);
     /// ```
     pub fn sets_telemetry<I: Serializable>(self, chan: Chan<I>, value: impl IntoWire<I>) -> Self {
-        let wire = wire(value.into_wire());
+        let wire = wire(value.into_wire(), self.test.wire);
         self.with(|step| {
             step.effects
                 .push(Effect::SetTelemetry { id: chan.id, wire })
@@ -633,7 +644,7 @@ impl<'a> Pending<'a> {
     /// t.expect_command(Ref.wasmSeq.SET_FUEL()).sets_parameter(Ref.wasmSeq.INSTRUCTION_FUEL, 5);
     /// ```
     pub fn sets_parameter<I: Serializable>(self, prm: Prm<I>, value: impl IntoWire<I>) -> Self {
-        let wire = wire(value.into_wire());
+        let wire = wire(value.into_wire(), self.test.wire);
         self.with(|step| step.effects.push(Effect::SetParameter { id: prm.id, wire }))
     }
 
@@ -643,7 +654,7 @@ impl<'a> Pending<'a> {
     /// t.expect_serial_send(serial_send(0)).queues_serial(0, 20u32);
     /// ```
     pub fn queues_serial<S: Serializable>(self, port: i32, value: S) -> Self {
-        let message = wire(value);
+        let message = wire(value, self.test.wire);
         self.with(|step| step.effects.push(Effect::QueueSerial { port, message }))
     }
 
@@ -673,7 +684,7 @@ mod tests {
 
     #[test]
     fn initial_value_is_encoded_and_shown() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         test.initial_telemetry(COUNT, 7);
 
         let plan = test.plan.borrow();
@@ -686,14 +697,14 @@ mod tests {
 
     #[test]
     fn series_is_shown_in_order() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         test.initial_telemetry_each(COUNT, [1, 2, 3]);
         assert_eq!(test.plan.borrow().supplied()[0].shown, "1, 2, 3");
     }
 
     #[test]
     fn steps_and_initial_values_chain_without_binding() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         test.initial_telemetry(COUNT, 1)
             .initial_telemetry(COUNT, 2)
             .expect_exit(0);
@@ -714,7 +725,7 @@ mod tests {
     /// failure message would report the attribute's line instead of its own.
     #[test]
     fn step_records_where_it_was_written() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         let line = line!() + 1;
         test.expect_command(crate::step::cmd(0x10));
         let plan = test.plan.borrow();
@@ -724,7 +735,7 @@ mod tests {
 
     #[test]
     fn never_rule_is_not_an_ordered_step() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         test.never_command(crate::step::cmd(0x99));
         let plan = test.plan.borrow();
         assert!(plan.steps.is_empty());
@@ -733,8 +744,35 @@ mod tests {
 
     #[test]
     fn last_stated_outcome_is_required() {
-        let test = Test::new();
+        let test = Test::new(BoolEncoding::FPRIME_DEFAULT);
         test.expect_ok().expect_panic(2);
         assert_eq!(test.plan.borrow().outcome, Some(Expected::Panic(2)));
+    }
+
+    /// A `bool` is supplied, and expected, as the bytes the test was handed, which are the
+    /// dictionary's and need not be F Prime's defaults.
+    #[test]
+    fn bool_follows_the_encoding_the_test_was_given() {
+        use crate::interpreter::Script;
+
+        /// A stand-in for a generated descriptor: a `bool` channel.
+        const FLAG: Chan<bool> = Chan::new(0x1000001, "Ref.typeDemo.Flag", "bool");
+
+        let test = Test::new(BoolEncoding {
+            true_value: 0x01,
+            false_value: 0x02,
+        });
+        test.initial_telemetry(FLAG, true).initial_serial(0, false);
+        test.expect_serial_send(crate::step::serial_send(0).of(true))
+            .sets_telemetry(FLAG, false);
+
+        // The plan is the host, so what it serves is what the sequence would read.
+        let mut plan = test.plan.borrow_mut();
+        assert_eq!(plan.telemetry(FLAG.id), Some(vec![0x01]));
+        assert_eq!(plan.serial_recv(0, true), Some(vec![0x02]));
+
+        // The send is matched on those bytes too, and its effect is serialized the same way.
+        plan.serial_send(0, &[0x01]);
+        assert_eq!(plan.telemetry(FLAG.id), Some(vec![0x02]));
     }
 }

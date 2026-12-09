@@ -5,13 +5,29 @@ static mut __SCRATCH: [u8; __SCRATCH_SIZE] = [0x0; __SCRATCH_SIZE];
 const __TIME_SIZE: usize = crate::Dict::Fw::TimeValue::SIZE;
 static mut __TIME: [u8; __TIME_SIZE] = [0; __TIME_SIZE];
 pub type String<const N: usize> = fprime_core::String<N, crate::Dict::FwSizeStoreType>;
+/// How this dictionary's F Prime serializes what its configuration decides without
+/// changing sizes, today a `bool`: what every `Serializable` call takes.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Wire;
+impl fprime_core::WireFormat for Wire {
+    #[inline(always)]
+    fn bool_true(self) -> u8 {
+        crate::Dict::FW_SERIALIZE_TRUE_VALUE as u8
+    }
+    #[inline(always)]
+    fn bool_false(self) -> u8 {
+        crate::Dict::FW_SERIALIZE_FALSE_VALUE as u8
+    }
+}
+#[doc(hidden)]
+pub use Wire as __fprime_serial_needs_the_sequence_crate_glob_import;
 pub fn now() -> crate::Dict::Fw::TimeValue {
     use fprime_core::Serializable;
     let mut buf: [u8; crate::Dict::Fw::TimeValue::SIZE] = [0; crate::Dict::Fw::TimeValue::SIZE];
     unsafe {
         fprime_core::time::time_read(&mut buf);
     }
-    crate::Dict::Fw::TimeValue::deserialize(&buf)
+    crate::Dict::Fw::TimeValue::deserialize(&buf, crate::Wire)
 }
 impl PartialOrd for crate::Dict::Fw::TimeValue {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
@@ -51,6 +67,10 @@ pub mod Dict {
     }
     /// The type used to serialize a size value
     pub type FwSizeStoreType = u16;
+    /// Value encoded during serialization for boolean true
+    pub const FW_SERIALIZE_TRUE_VALUE: u64 = 0xFF;
+    /// Value encoded during serialization for boolean false
+    pub const FW_SERIALIZE_FALSE_VALUE: u64 = 0x0;
     pub mod Fw {
         #[allow(unused_imports)]
         use fprime_core::*;
@@ -1138,7 +1158,7 @@ pub mod Konst {
             pub const fn SEND_BOOL__encode<const N: usize>(flag: bool) -> [u8; N] {
                 let mut __buf = [0u8; N];
                 let mut __offset = put_u32(&mut __buf, 0, 268455960);
-                __offset = put_u8(&mut __buf, __offset, flag as u8);
+                __offset = put_bool(&mut __buf, __offset, flag, 0xFF, 0x0);
                 assert!(__offset == N);
                 __buf
             }
@@ -1280,7 +1300,7 @@ pub mod Konst {
                 let mut __offset = put_u32(&mut __buf, 0, 268455966);
                 let mut __i0 = 0;
                 while __i0 < 2 {
-                    __offset = put_u8(&mut __buf, __offset, flags[__i0] as u8);
+                    __offset = put_bool(&mut __buf, __offset, flags[__i0], 0xFF, 0x0);
                     __i0 += 1;
                 }
                 assert!(__offset == N);

@@ -55,6 +55,9 @@ pub use step::{
 };
 pub use test::{Pending, Test};
 
+/// How a dictionary serializes a `bool`, which `#[fprime_test]` reads from its `Wire`.
+pub use fprime_core::BoolEncoding;
+
 /// A named `Fw::CmdResponse`, and a named event severity.
 pub use fprime_core::desc::{Response, Severity};
 

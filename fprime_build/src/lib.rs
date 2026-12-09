@@ -1,5 +1,7 @@
 use crate::tree::{CodeTree, Definition};
-use fprime_dictionary::{SIZE_STORE_TYPE, TypeDefinition};
+use fprime_dictionary::{
+    SERIALIZE_FALSE_VALUE, SERIALIZE_TRUE_VALUE, SIZE_STORE_TYPE, TypeDefinition,
+};
 use proc_macro2::TokenStream;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -59,6 +61,28 @@ pub(crate) fn generate_to_file<W: ?Sized + Write>(
             qualifier: vec![],
             tokens: types::size_store_fallback(dict),
         });
+    }
+
+    // `Wire` names how a bool is serialized through these constants
+    let encoding = dict.bool_encoding();
+    for (name, value, doc) in [
+        (
+            SERIALIZE_TRUE_VALUE,
+            encoding.true_value,
+            " Value encoded during serialization for boolean true",
+        ),
+        (
+            SERIALIZE_FALSE_VALUE,
+            encoding.false_value,
+            " Value encoded during serialization for boolean false",
+        ),
+    ] {
+        if !dict.constants.iter().any(|c| c.qualified_name == name) {
+            definitions.push(Definition {
+                qualifier: vec![],
+                tokens: types::bool_encoding_fallback(name, value, doc),
+            });
+        }
     }
 
     for c in &dict.constants {

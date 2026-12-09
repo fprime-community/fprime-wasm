@@ -17,7 +17,7 @@ fn wire_prm<I: Serializable>(_prm: Prm<I>, value: impl IntoWire<I>) -> Vec<u8> {
 fn serialize<I: Serializable>(value: I) -> Vec<u8> {
     let mut buffer = vec![0u8; I::SIZE];
     let mut offset = 0;
-    value.serialize_to(&mut buffer, &mut offset);
+    value.serialize_to(&mut buffer, &mut offset, example::Wire);
     buffer.truncate(offset);
     buffer
 }
