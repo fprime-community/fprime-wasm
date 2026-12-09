@@ -8,7 +8,7 @@ type S8 = fprime_core::String<8, u16>;
 fn serialize<I: Serializable>(value: &I) -> Vec<u8> {
     let mut buffer = vec![0u8; I::SIZE];
     let mut offset = 0;
-    value.serialize_to(&mut buffer, &mut offset);
+    value.serialize_to(&mut buffer, &mut offset, example::Wire);
     buffer.truncate(offset);
     buffer
 }
@@ -73,7 +73,7 @@ fn round_trips_through_every_prefix() {
         assert_eq!(&bytes[..prefix.len()], prefix);
         assert_eq!(&bytes[prefix.len()..], b"hi");
 
-        let back = <fprime_core::String<8, P>>::deserialize(&bytes);
+        let back = <fprime_core::String<8, P>>::deserialize(&bytes, example::Wire);
         assert_eq!(back, s);
     }
 
@@ -88,7 +88,7 @@ fn round_trips_through_every_prefix() {
 fn serialize_str_truncates_to_capacity() {
     let mut buffer = [0u8; 10];
     let mut offset = 0;
-    S8::serialize_str("abcdefghij", &mut buffer, &mut offset);
+    S8::serialize_str("abcdefghij", &mut buffer, &mut offset, example::Wire);
     assert_eq!(&buffer[..offset], b"\x00\x08abcdefgh");
 }
 

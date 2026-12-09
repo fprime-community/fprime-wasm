@@ -303,6 +303,27 @@ pub struct Dictionary {
 /// The dictionary type F Prime serializes a string's length as.
 pub const SIZE_STORE_TYPE: &str = "FwSizeStoreType";
 
+/// The dictionary constant F Prime serializes `true` as (`FpConstants.fpp`).
+pub const SERIALIZE_TRUE_VALUE: &str = "FW_SERIALIZE_TRUE_VALUE";
+
+/// The dictionary constant F Prime serializes `false` as (`FpConstants.fpp`).
+pub const SERIALIZE_FALSE_VALUE: &str = "FW_SERIALIZE_FALSE_VALUE";
+
+/// The bytes a `bool` is serialized as; see [`Dictionary::bool_encoding`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoolEncoding {
+    pub true_value: u8,
+    pub false_value: u8,
+}
+
+impl BoolEncoding {
+    /// F Prime's defaults, for a dictionary that does not say.
+    pub const FPRIME_DEFAULT: BoolEncoding = BoolEncoding {
+        true_value: 0xFF,
+        false_value: 0x00,
+    };
+}
+
 impl Dictionary {
     /// The integer a string's length prefix is serialized as: [`SIZE_STORE_TYPE`], or `U16`
     /// for a dictionary from before F Prime exported it, since that is what it was then.
@@ -332,6 +353,48 @@ impl Dictionary {
             U32 | I32 => 4,
             U64 | I64 => 8,
         }
+    }
+
+    /// The bytes F Prime serializes `true` and `false` as: the dictionary's
+    /// [`SERIALIZE_TRUE_VALUE`] and [`SERIALIZE_FALSE_VALUE`] constants, each defaulting to
+    /// F Prime's own default (`0xFF`, `0x00`) for a dictionary that does not export it.
+    ///
+    /// Panics if either is not an integer that fits a byte, or if the two are the same byte,
+    /// since then a `bool` could not be read back.
+    pub fn bool_encoding(&self) -> BoolEncoding {
+        let byte = |name: &str, default: u8| -> u8 {
+            let Some(constant) = self.constants.iter().find(|c| c.qualified_name == name) else {
+                return default;
+            };
+
+            match constant.value {
+                Value::Integer(value) => u8::try_from(value).unwrap_or_else(|_| {
+                    panic!("{name} is {value}, but a bool is serialized as one byte")
+                }),
+                ref other => panic!("{name} must be an integer, not {other:?}"),
+            }
+        };
+
+        let encoding = BoolEncoding {
+            true_value: byte(
+                SERIALIZE_TRUE_VALUE,
+                BoolEncoding::FPRIME_DEFAULT.true_value,
+            ),
+            false_value: byte(
+                SERIALIZE_FALSE_VALUE,
+                BoolEncoding::FPRIME_DEFAULT.false_value,
+            ),
+        };
+
+        if encoding.true_value == encoding.false_value {
+            panic!(
+                "{SERIALIZE_TRUE_VALUE} and {SERIALIZE_FALSE_VALUE} are both {}, so a bool \
+                 could not be read back",
+                encoding.true_value
+            );
+        }
+
+        encoding
     }
 
     pub fn underlying_type<'a>(&'a self, type_name: &'a TypeName) -> &'a TypeName {

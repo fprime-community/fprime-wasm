@@ -56,8 +56,8 @@ pub(crate) fn telemetry(attr: TokenStream, item: TokenStream) -> syn::Result<Tok
             };
 
             (
-                <#value as Serializable>::deserialize(__value),
-                <#time as Serializable>::deserialize(__time)
+                <#value as Serializable>::deserialize(__value, crate::Wire),
+                <#time as Serializable>::deserialize(__time, crate::Wire)
             )
         }
     };

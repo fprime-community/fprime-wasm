@@ -83,3 +83,34 @@ fn flight_api_has_no_descriptors() {
     assert!(descriptors.contains("pub mod Desc"), "{descriptors:.200}");
     assert!(descriptors.contains("desc::Chan"));
 }
+
+/// A dictionary that exports `FW_SERIALIZE_TRUE_VALUE` keeps its own: no fallback beside it,
+/// `Wire` reads it from `Dict` like the fallback, and the const encoders write it.
+#[test]
+fn bool_encoding_uses_the_dictionary_constant() {
+    let mut dict = fprime_dictionary::parse(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../fprime_dictionary/src/test/RefTopologyDictionary.json"),
+    );
+    dict.constants.push(fprime_dictionary::Constant {
+        qualified_name: fprime_dictionary::SERIALIZE_TRUE_VALUE.to_string(),
+        type_name: fprime_dictionary::TypeName::Integer {
+            name: fprime_dictionary::IntegerKind::U64,
+        },
+        value: fprime_dictionary::Value::Integer(0x01),
+        annotation: None,
+    });
+
+    let mut buf = BufWriter::new(Vec::new());
+    generate_to_file(&dict, &mut buf);
+    let flight = String::from_utf8(buf.into_inner().expect("bytes")).expect("utf8");
+
+    assert_eq!(
+        flight.matches("pub const FW_SERIALIZE_TRUE_VALUE").count(),
+        1
+    );
+    assert!(flight.contains("pub const FW_SERIALIZE_TRUE_VALUE: u64 = 1;"));
+    assert!(flight.contains("pub const FW_SERIALIZE_FALSE_VALUE: u64 = 0x0;"));
+    assert!(flight.contains("crate::Dict::FW_SERIALIZE_TRUE_VALUE as u8"));
+    assert!(flight.contains("put_bool(&mut __buf, __offset, flag, 0x1, 0x0)"));
+}

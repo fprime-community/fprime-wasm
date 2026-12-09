@@ -229,9 +229,13 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenS
         #[test]
         fn #name() {
             // Turns a missing `use <crate>::*;` into one clear error instead of many
-            // `cannot find value`s, one per dictionary path.
+            // `cannot find value`s, one per dictionary path. `Wire` is in the same `use`, so
+            // that it is part of that error and not a second one.
             #[allow(unused_imports)]
-            use crate::Desc as __fprime_test_needs_the_sequence_crate_glob_import;
+            use crate::{
+                Desc as __fprime_test_needs_the_sequence_crate_glob_import,
+                Wire as __fprime_test_wire,
+            };
 
             #source_link
             #limits_link
@@ -246,6 +250,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenS
                     // Set by `fprime_build` as a `cargo::rustc-env` for every target in the package.
                     dictionary: env!("FPRIME_DICTIONARY"),
                     limits: #limits,
+                    wire: ::fprime_test::BoolEncoding::of(__fprime_test_wire),
                 },
                 __fprime_body,
             );

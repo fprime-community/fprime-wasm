@@ -54,16 +54,16 @@ fn derive_struct(input: &DeriveInput, s: &DataStruct) -> TokenStream {
         .map(|(i, field)| match &field.ident {
             None => {
                 let name = Literal::usize_unsuffixed(i);
-                quote! { self.#name.serialize_to(__to, __offset); }
+                quote! { self.#name.serialize_to(__to, __offset, __wire); }
             }
-            Some(name) => quote! { self.#name.serialize_to(__to, __offset); },
+            Some(name) => quote! { self.#name.serialize_to(__to, __offset, __wire); },
         });
 
     let deserialize_from = s.fields.iter().enumerate().map(|(i, field)| {
         let ty = &field.ty;
         let name = field_binding(i, field);
 
-        quote! { let #name: #ty = Serializable::deserialize_from(__from, __offset); }
+        quote! { let #name: #ty = Serializable::deserialize_from(__from, __offset, __wire); }
     });
 
     let field_names: Vec<Ident> = s
@@ -77,11 +77,11 @@ fn derive_struct(input: &DeriveInput, s: &DataStruct) -> TokenStream {
         impl #impl_generics Serializable for #name #ty_generics #where_clause {
             const SIZE: usize = 0 #(+ #size)*;
 
-            fn serialize_to(&self, __to: &mut [u8], __offset: &mut usize) {
+            fn serialize_to<__W: fprime_core::WireFormat>(&self, __to: &mut [u8], __offset: &mut usize, __wire: __W) {
                 #(#serialize_to)*
             }
 
-            fn deserialize_from(__from: &[u8], __offset: &mut usize) -> Self {
+            fn deserialize_from<__W: fprime_core::WireFormat>(__from: &[u8], __offset: &mut usize, __wire: __W) -> Self {
                 #(#deserialize_from)*
                 Self {
                     #(#field_names,)*
@@ -121,12 +121,12 @@ fn derive_enum(input: &DeriveInput, e: &DataEnum) -> syn::Result<TokenStream> {
         impl #impl_generics Serializable for #name #ty_generics #where_clause {
             const SIZE: usize = #repr::SIZE;
 
-            fn serialize_to(&self, __to: &mut [u8], __offset: &mut usize) {
-                (*self as #repr).serialize_to(__to, __offset);
+            fn serialize_to<__W: fprime_core::WireFormat>(&self, __to: &mut [u8], __offset: &mut usize, __wire: __W) {
+                (*self as #repr).serialize_to(__to, __offset, __wire);
             }
 
-            fn deserialize_from(__from: &[u8], __offset: &mut usize) -> Self {
-                let raw: #repr = Serializable::deserialize_from(__from, __offset);
+            fn deserialize_from<__W: fprime_core::WireFormat>(__from: &[u8], __offset: &mut usize, __wire: __W) -> Self {
+                let raw: #repr = Serializable::deserialize_from(__from, __offset, __wire);
                 match raw {
                     #(#match_branches)*
                     _ => fprime_core::panic(fprime_core::PanicCode::InvalidEnum),

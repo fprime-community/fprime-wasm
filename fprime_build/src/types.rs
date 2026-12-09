@@ -1,5 +1,5 @@
 use crate::tree::Qualifier;
-use crate::util::{annotate, split_identifier, str_to_ident};
+use crate::util::{annotate, hex_literal, split_identifier, str_to_ident};
 use fprime_dictionary::naming::definition_path;
 use fprime_dictionary::{
     AliasType, ArrayType, Dictionary, EnumType, FloatKind, IntegerKind, StructType, TypeDefinition,
@@ -118,6 +118,18 @@ pub(crate) fn size_store_fallback(dictionary: &Dictionary) -> TokenStream {
     quote! {
         /// The type used to serialize a size value
         pub type #name = #tn;
+    }
+}
+
+/// `FW_SERIALIZE_TRUE_VALUE` or `FW_SERIALIZE_FALSE_VALUE` for a dictionary that does not
+/// export it, as F Prime's default and typed as FPP exports an integer constant: a `U64`.
+pub(crate) fn bool_encoding_fallback(name: &str, value: u8, doc: &str) -> TokenStream {
+    let name = str_to_ident(name);
+    let value = hex_literal(value as u64);
+
+    quote! {
+        #[doc = #doc]
+        pub const #name: u64 = #value;
     }
 }
 
