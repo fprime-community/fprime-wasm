@@ -61,7 +61,7 @@ pub(crate) fn command(attr: TokenStream, item: TokenStream) -> syn::Result<Token
             __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
             #(#serialize)*
 
-            unsafe { command(__encoded.get_unchecked(0..__offset)) }
+            unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
         }
     };
 
