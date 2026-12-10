@@ -244,12 +244,12 @@ jobs:
             runner: ubuntu-24.04-arm
             packages: musl-tools
           - target: aarch64-apple-darwin
-            runner: macos-15
+            runner: macos-26
           # Cross-compiled: GitHub is retiring its Intel macOS runners, and Apple's
           # toolchain links either architecture from an arm64 host with nothing
           # extra installed.
           - target: x86_64-apple-darwin
-            runner: macos-15
+            runner: macos-26
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
           - target: aarch64-pc-windows-msvc
