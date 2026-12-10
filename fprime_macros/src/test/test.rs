@@ -42,7 +42,7 @@ fn command_without_arguments() {
                 let __opcode: FwOpcodeType = 0x1000000;
                 __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
 
-                unsafe { command(__encoded.get_unchecked(0..__offset)) }
+                unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
             }
         },
     )
@@ -80,7 +80,7 @@ fn command_serializes_arguments_in_order() {
                 arg1.serialize_to(__encoded, &mut __offset, crate::Wire);
                 arg2.serialize_to(__encoded, &mut __offset, crate::Wire);
 
-                unsafe { command(__encoded.get_unchecked(0..__offset)) }
+                unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
             }
         },
     )
@@ -93,12 +93,12 @@ fn command_truncates_string_arguments() {
         command::command(
             quote! { opcode = 0x1000001 },
             quote! {
-                pub fn CMD_NO_OP_STRING(&self, arg1: crate::String<40>) -> super::Dict::Fw::CmdResponse {}
+                pub fn CMD_NO_OP_STRING(&self, command: crate::String<40>) -> super::Dict::Fw::CmdResponse {}
             },
         ),
         quote! {
             #[inline(always)]
-            pub fn CMD_NO_OP_STRING(&self, arg1: &str) -> super::Dict::Fw::CmdResponse {
+            pub fn CMD_NO_OP_STRING(&self, command: &str) -> super::Dict::Fw::CmdResponse {
                 let __encoded = unsafe {
                     let ptr = (&raw mut super::__SCRATCH) as *mut u8;
                     let len = super::__SCRATCH_SIZE;
@@ -109,9 +109,9 @@ fn command_truncates_string_arguments() {
                 let mut __offset: usize = 0;
                 let __opcode: FwOpcodeType = 0x1000001;
                 __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
-                <crate::String<40> >::serialize_str(arg1, __encoded, &mut __offset, crate::Wire);
+                <crate::String<40> >::serialize_str(command, __encoded, &mut __offset, crate::Wire);
 
-                unsafe { command(__encoded.get_unchecked(0..__offset)) }
+                unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
             }
         },
     )
@@ -141,7 +141,7 @@ fn command_passes_modeled_string_by_value() {
                 __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
                 arg1.serialize_to(__encoded, &mut __offset, crate::Wire);
 
-                unsafe { command(__encoded.get_unchecked(0..__offset)) }
+                unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
             }
         },
     )
