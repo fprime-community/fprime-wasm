@@ -89,6 +89,7 @@ pub fn describe_call(call: &interpreter::Call, dictionary: Option<&Dictionary>) 
             blocking,
             received,
             status,
+            ..
         } => format!(
             "serial_recv(port {index}, {}) -> status {status}, {received} bytes",
             if *blocking {
@@ -198,6 +199,7 @@ mod tests {
             Call::SerialRecv {
                 index: 2,
                 blocking: true,
+                capacity: 0,
                 received: 0,
                 status: 1,
             },
