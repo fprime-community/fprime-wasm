@@ -32,6 +32,25 @@ fn const_string_prefix_is_sized_by_the_dictionary() {
     assert_eq!(&buffer[..end], &[2, b'h', b'e']);
 }
 
+/// The const encoder cuts a string that is too long at a whole character, and counts it the
+/// same way.
+#[test]
+fn const_string_is_cut_at_a_whole_character() {
+    for (s, kept) in [
+        ("1234567\u{e9}", "1234567"),
+        ("123456\u{20ac}", "123456"),
+        ("12345\u{1f680}", "12345"),
+        ("123456\u{e9}", "123456\u{e9}"),
+        ("abcdefghij", "abcdefgh"),
+    ] {
+        let mut buffer = [0u8; 16];
+        let end = example::put_str(&mut buffer, 0, s, 8, 2);
+        assert_eq!(end, example::str_len(s, 8, 2), "{s:?}");
+        assert_eq!(&buffer[2..end], kept.as_bytes(), "{s:?}");
+        assert_eq!(buffer[..2], [0, kept.len() as u8], "{s:?}");
+    }
+}
+
 /// A string round-trips through any prefix width, and its size counts that prefix.
 #[test]
 fn string_round_trips_through_a_wide_prefix() {

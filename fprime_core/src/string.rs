@@ -48,6 +48,69 @@ fn copy_bytes(dst: &mut [MaybeUninit<u8>], src: &[u8]) {
     }
 }
 
+/// How many of `bytes` are whole UTF-8 characters: all of them, or all but a last character
+/// that `bytes` end partway through. `None` if they are not UTF-8 in any other way.
+///
+/// `core::str::from_utf8` answers the same question, but its lookup table and
+/// word-at-a-time fast path cost more than twice this loop in `.wasm`, for strings that are
+/// a few dozen bytes long.
+fn whole_characters(bytes: &[u8]) -> Option<usize> {
+    let mut rest = bytes.iter();
+    loop {
+        let whole = bytes.len() - rest.len();
+        let Some(&first) = rest.next() else {
+            return Some(whole);
+        };
+
+        // A first byte says how long its character is in its leading ones: none for ASCII,
+        // two to four for the rest. One is a continuation byte with nothing to continue,
+        // and UTF-8 has no byte with more than four.
+        let length = first.leading_ones();
+        if length == 0 {
+            continue;
+        }
+        if length == 1 || length > 4 {
+            return None;
+        }
+
+        let mut code_point = first as u32 & (0x7F >> length);
+        let mut missing = length - 1;
+        while missing > 0 {
+            match rest.next() {
+                Some(&next) if next & 0xC0 == 0x80 => {
+                    code_point = code_point << 6 | (next as u32 & 0x3F);
+                    missing -= 1;
+                }
+                Some(_) => return None,
+                // Cut short: the bytes that are missing could have been anything
+                None => break,
+            }
+        }
+
+        // The code points this could be the start of: one, if nothing is missing.
+        let first_possible = code_point << (6 * missing);
+        let last_possible = first_possible | ((1 << (6 * missing)) - 1);
+
+        // The lowest code point that needs this many bytes: U+0080, U+0800, U+10000. One
+        // below it has a shorter encoding, and must use that.
+        let lowest = if length == 2 {
+            0x80
+        } else {
+            1 << (5 * length - 4)
+        };
+        // A `char` is a code point that is not a surrogate and not past the last one.
+        // Surrogates come in whole blocks of what one missing byte spans, so the first
+        // possible is one only if they all are.
+        if last_possible < lowest || char::from_u32(first_possible).is_none() {
+            return None;
+        }
+
+        if missing > 0 {
+            return Some(whole);
+        }
+    }
+}
+
 impl<const N: usize, P: StringPrefixType> String<N, P> {
     pub const fn new() -> Self {
         const { assert!(N <= u32::MAX as usize) };
@@ -84,7 +147,8 @@ impl<const N: usize, P: StringPrefixType> String<N, P> {
     }
 
     pub const fn as_str(&self) -> &str {
-        // SAFETY: every write appends whole `&str`s or `char`s, so the bytes are UTF-8
+        // SAFETY: every write appends whole `&str`s or `char`s, or bytes checked to be
+        // UTF-8, so the bytes are UTF-8
         unsafe { core::str::from_utf8_unchecked(self.as_bytes()) }
     }
 
@@ -113,17 +177,54 @@ impl<const N: usize, P: StringPrefixType> String<N, P> {
         Ok(())
     }
 
+    /// The string `bytes` are, if they are UTF-8 and fit in `N` bytes, leaving out a last
+    /// character that `bytes` end partway through.
+    ///
+    /// F Prime cuts a string that is too long for where it is going at a byte, whatever
+    /// character that byte is part of, so half a character at the end is how a string that
+    /// was cut arrives. Bytes that are not UTF-8 anywhere else are not a string.
+    pub fn from_truncated(bytes: &[u8]) -> Result<Self, ()> {
+        if bytes.len() > N {
+            return Err(());
+        }
+        // `get`, since indexing would bring a panic and its message along for a length
+        // that is never out of range
+        let Some(whole) = whole_characters(bytes).and_then(|whole| bytes.get(..whole)) else {
+            return Err(());
+        };
+
+        let mut out = Self::new();
+        copy_bytes(&mut out.buf, whole);
+        out.len = whole.len() as u32;
+        Ok(out)
+    }
+
     /// Appends `c`, or leaves the string as it was if `c` does not fit.
     pub fn push(&mut self, c: char) -> Result<(), ()> {
         self.push_str(c.encode_utf8(&mut [0; 4]))
     }
 
-    /// Serialize `s` as this string type would be, truncated to `N` bytes.
+    /// Serialize `s` as this string type would be, cut to the last whole character that fits
+    /// in `N` bytes.
     ///
     /// The command accessors use this so a caller can pass a `&str` straight through.
     #[inline(always)]
     pub fn serialize_str<W: WireFormat>(s: &str, to: &mut [u8], offset: &mut usize, wire: W) {
-        let bytes = s.as_bytes();
+        // Not at `N` bytes whatever is there: half a character is not UTF-8, and nobody
+        // who reads the string can show it.
+        let mut n = core::cmp::min(s.len(), N);
+        while !s.is_char_boundary(n) {
+            n -= 1;
+        }
+
+        Self::serialize_bytes(&s.as_bytes()[..n], to, offset, wire)
+    }
+
+    /// Serialize `bytes`, which are a string that fits, behind their length.
+    #[inline(always)]
+    fn serialize_bytes<W: WireFormat>(bytes: &[u8], to: &mut [u8], offset: &mut usize, wire: W) {
+        // Never the smaller of the two, but it tells the compiler how long a string in a
+        // `String` can be, which its `len` alone does not.
         let n = core::cmp::min(bytes.len(), N);
         let Ok(prefix) = P::try_from(n) else {
             crate::panic(crate::PanicCode::TooLargeForPrefix);
@@ -188,6 +289,18 @@ impl<'a, const N: usize, P: StringPrefixType> TryFrom<&'a str> for String<N, P> 
         let mut out = Self::new();
         out.push_str(s)?;
         Ok(out)
+    }
+}
+
+impl<'a, const N: usize, P: StringPrefixType> TryFrom<&'a [u8]> for String<N, P> {
+    type Error = ();
+
+    /// The string `bytes` are, if they are UTF-8 and fit in `N` bytes.
+    fn try_from(bytes: &'a [u8]) -> Result<Self, ()> {
+        match Self::from_truncated(bytes) {
+            Ok(out) if out.len() == bytes.len() => Ok(out),
+            _ => Err(()),
+        }
     }
 }
 
@@ -257,7 +370,7 @@ impl<const N: usize, P: StringPrefixType> Serializable for String<N, P> {
 
     #[inline(always)]
     fn serialize_to<W: WireFormat>(&self, to: &mut [u8], offset: &mut usize, wire: W) {
-        Self::serialize_str(self.as_str(), to, offset, wire)
+        Self::serialize_bytes(self.as_bytes(), to, offset, wire)
     }
 
     fn deserialize_from<W: WireFormat>(from: &[u8], offset: &mut usize, wire: W) -> Self {
@@ -273,16 +386,14 @@ impl<const N: usize, P: StringPrefixType> Serializable for String<N, P> {
             crate::panic(crate::PanicCode::Truncated)
         };
 
-        // The host serializes an Fw::String, so these bytes are already valid UTF-8.
-        // Validating pulls in `core::str` validation machinery, so only pay for it
-        // in debug builds.
-        if cfg!(debug_assertions) && core::str::from_utf8(src).is_err() {
+        // An `Fw::String` is bytes, and nothing on the way here checked they are UTF-8: a
+        // string from the ground or from another component can hold anything. A `str` must
+        // be UTF-8, and `as_str` trusts that this one is, so this is where it is made true.
+        // A string F Prime cut to fit is the one kind that is expected not to be, and it
+        // loses the character it was cut in.
+        let Ok(out) = Self::from_truncated(src) else {
             crate::panic(crate::PanicCode::InvalidStatus);
-        }
-
-        let mut out = Self::new();
-        copy_bytes(&mut out.buf, src);
-        out.len = n as u32;
+        };
 
         *offset += n;
         out

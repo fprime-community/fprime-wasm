@@ -35,8 +35,8 @@ pub fn derive_serializable(input: TokenStream) -> TokenStream {
 /// ```
 ///
 /// A `crate::String<N>` parameter is the wire type, not the calling convention:
-/// the caller passes a `&str` that is truncated to `N` bytes on the way out, behind
-/// an `FwSizeStoreType` length.
+/// the caller passes a `&str` that is cut to the whole characters that fit in `N` bytes
+/// on the way out, behind an `FwSizeStoreType` length.
 ///
 /// The expansion encodes the command into the enclosing module's `__SCRATCH`
 /// buffer, so it requires `__SCRATCH`, `__SCRATCH_SIZE` and the dictionary's
