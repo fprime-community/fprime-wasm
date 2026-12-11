@@ -125,12 +125,18 @@ pub fn module(shared: &Ctx) -> HostModule {
                     // Dropped before writing: a write can grow memory while the recording
                     // is held.
                     drop(recording);
-                    let write = match (raw, now) {
-                        (Some(bytes), _) => store_value(state, ptr, len, &bytes),
+                    let write = match (&raw, now) {
+                        (Some(bytes), _) => store_value(state, ptr, len, bytes),
                         (None, Some(us)) => store(state, ptr, &super::script::serialize_time(us)),
                         (None, None) => zero(state, ptr, len),
                     };
                     if let Err(brk) = write {
+                        if raw.is_some() {
+                            shared.borrow_mut().warn(format!(
+                                "the supplied time does not fit the {len}-byte buffer the \
+                                 sequence provided"
+                            ));
+                        }
                         return ControlFlow::Break(brk);
                     }
                     ControlFlow::Continue(None)
