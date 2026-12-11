@@ -155,3 +155,19 @@ fn bool_follows_the_wire_format() {
     assert_eq!(buffer, [0x01]);
     assert!(bool::deserialize(&buffer, wire));
 }
+
+/// A status is a response only if `Fw::CmdResponse` defines it, and then it is that one.
+#[test]
+fn cmd_response_from_a_status() {
+    for status in -2..=9 {
+        match fprime_core::CmdResponse::try_from(status) {
+            Ok(response) => assert_eq!(response as i32, status),
+            Err(()) => assert!(!(0..=7).contains(&status), "{status}"),
+        }
+    }
+    assert_eq!(
+        fprime_core::CmdResponse::try_from(7),
+        Ok(fprime_core::CmdResponse::DispatchedUntracked)
+    );
+    assert_eq!(fprime_core::CmdResponse::try_from(i32::MAX), Err(()));
+}

@@ -7,7 +7,7 @@
 mod fixture;
 
 use fprime_test::interpreter;
-use fprime_test::interpreter::{Call, Kind, Limits, Report, Script};
+use fprime_test::interpreter::{Call, Kind, Limits, Outcome, Report, Script};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -78,6 +78,52 @@ fn script_refuses_command() {
         .collect();
     assert_eq!(recorded, vec![4], "the scripted response must be recorded");
     assert_eq!(script.borrow().commands, 1, "the script must be consulted");
+}
+
+/// The outcome of `sequence` when its one command gets `response`.
+fn outcome_of(sequence: &str, response: i32) -> Outcome {
+    let (report, _) = run_scripted(
+        sequence,
+        Scripted {
+            responses: vec![Some(response)],
+            ..Scripted::default()
+        },
+    );
+    report.outcome
+}
+
+/// A response `Fw::CmdResponse` does not define never reaches a permissive sequence as one:
+/// the guest panics with `InvalidStatus`, as it does for a parameter status it does not
+/// know. `dispatch` is permissive, so the fail mode is not what stops it.
+#[test]
+fn permissive_refuses_a_response_outside_cmd_response() {
+    for response in [8, -1, 255, 256, i32::MIN, i32::MAX] {
+        assert_eq!(
+            outcome_of("dispatch", response),
+            Outcome::Panicked(interp::PanicCode::InvalidStatus as i32),
+            "response {response}"
+        );
+    }
+
+    // Every one it does define comes back, up to the last: DISPATCHED_UNTRACKED.
+    for response in 0..=interp::CmdResponse::DispatchedUntracked as i32 {
+        let outcome = outcome_of("dispatch", response);
+        assert!(outcome.is_nominal(), "response {response}: {outcome:?}");
+    }
+}
+
+/// A checked sequence fails on anything but OK, and the failure is the command's whether or
+/// not the status names a response.
+#[test]
+fn checked_fails_the_command_on_anything_but_ok() {
+    assert!(outcome_of("checked", 0).is_nominal());
+    for response in [1, 4, 7, 8, -1, 256, i32::MIN, i32::MAX] {
+        assert_eq!(
+            outcome_of("checked", response),
+            Outcome::Panicked(interp::PanicCode::CmdFailed as i32),
+            "response {response}"
+        );
+    }
 }
 
 /// A script is the only source of a telemetry value.
