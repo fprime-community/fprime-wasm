@@ -4,7 +4,7 @@ rustflags = [
     # `spacewasm features --rustc`: the same set, for the compiler.
     "-Ctarget-cpu=mvp",
     "-Ctarget-feature=+mutable-globals,+sign-ext,+nontrapping-fptoint,-bulk-memory,-reference-types,-multivalue,-extended-const,-simd128,-tail-call",
-    "-Clink-args=-zstack-size=512",
+    "-Clink-args=-zstack-size=3072",
     "-Clink-arg=--page-size=1",
 ]
 

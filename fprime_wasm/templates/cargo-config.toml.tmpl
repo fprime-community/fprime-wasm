@@ -8,7 +8,8 @@ rustflags = [
     "-Ctarget-cpu=mvp",
     "-Ctarget-feature={{target_features}}",
 
-    # Guest stack size, in bytes.
+    # Guest stack size, in bytes. Formatting a float into an event can take 2.4 KiB; a
+    # sequence that formats none needs much less.
     "-Clink-arg=-zstack-size={{stack_size}}",
 
     "-Clink-arg=--page-size=1",

@@ -24,7 +24,7 @@ fn nominal_module_returns() {
 ///
 /// `reader` is the fixture that spills to the guest stack: it buffers the channel's time and
 /// value there. The exact high-water mark is the optimiser's to choose, so only the reserved
-/// size — pinned by `-zstack-size=512` in `.cargo/config.toml` — is asserted exactly.
+/// size — pinned by `-zstack-size=3072` in `.cargo/config.toml` — is asserted exactly.
 #[test]
 fn guest_stack_high_water_mark() {
     let report = fixture::run("reader");
@@ -32,7 +32,7 @@ fn guest_stack_high_water_mark() {
     let stack = report
         .guest_stack
         .expect("a module with a stack pointer has a stack region");
-    assert_eq!(stack.reserved, 512, "the region is [0, __stack_pointer)");
+    assert_eq!(stack.reserved, 3072, "the region is [0, __stack_pointer)");
     assert!(stack.used > 0, "the sequence spills to linear memory");
     assert!(stack.used <= stack.reserved, "{stack:?}");
     assert_eq!(stack.headroom(), stack.reserved - stack.used);

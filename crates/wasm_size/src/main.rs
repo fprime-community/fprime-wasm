@@ -231,7 +231,7 @@ fn build(root: &Path, target_dir: &Path) -> Result<(), String> {
 
     // `RUSTFLAGS` *replaces* `[target.wasm32v1-none] rustflags` from the root
     // `.cargo/config.toml` rather than adding to it. Inheriting one from the
-    // parent process would silently drop `-zstack-size=512` and `--page-size=1`,
+    // parent process would silently drop `-zstack-size=3072` and `--page-size=1`,
     // which inflates linear memory roughly a thousandfold and makes every
     // measurement incomparable. Cargo also sets the encoded form when it invokes
     // a build script or a `cargo run` target, so both have to go.

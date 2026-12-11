@@ -259,7 +259,7 @@ mod tests {
             "{flags:?}"
         );
         assert!(
-            flags.contains(&"-Clink-arg=-zstack-size=512".to_string()),
+            flags.contains(&"-Clink-arg=-zstack-size=3072".to_string()),
             "{flags:?}"
         );
         assert!(flags.contains(&"-Ctarget-cpu=mvp".to_string()), "{flags:?}");
@@ -348,9 +348,9 @@ mod tests {
     #[test]
     fn custom_stack_size_reaches_link_args() {
         let mut plan = plan();
-        plan.stack_size = 2048;
+        plan.stack_size = 4096;
         assert!(
-            file(&plan, ".cargo/config.toml").contains("-zstack-size=2048"),
+            file(&plan, ".cargo/config.toml").contains("-zstack-size=4096"),
             "the configured stack size must be what the linker gets"
         );
     }

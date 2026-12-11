@@ -30,6 +30,18 @@ existing project to a different F Prime release, the simplest route is to run
 `init --fprime-version` in an empty directory and copy its
 `.cargo/config.toml` over.
 
+`--stack-size` is the guest stack every sequence reserves, in bytes, stored as
+`-zstack-size` in `.cargo/config.toml`. A sequence that runs out of it traps.
+The default, 3072, is sized for formatting a float into an event, which is the
+deepest thing most sequences do: up to 2.4 KiB, and for `{}` only on the
+occasional value, so not one a test is likely to try. A sequence that formats
+no floats needs much less, typically under 1 KiB.
+
+The stack comes out of the sequencer's `guestMemorySize`, along with the
+sequence's data: 8192 bytes by default. A sequence started with `RUN` has that
+pool to itself. Modules staged with `LOAD` share it, and two fit with a
+3072-byte stack where seven do with a 1024-byte one.
+
 [VS Code](https://code.visualstudio.com) is the recommended editor.
 
 ## `add`
@@ -85,10 +97,10 @@ Limits (sequencer.toml): F Prime 4.5.0 (spacewasm 0.8.0), memory 8192 B, heap 8 
 
   Module                   Bytes  Memory  Heap  Code  Fits
   -----------------------  -----  ------  ----  ----  ----
-  cmd_no_args                122     516     2     1  ok
-  example                    641     941     2     2  ok
-  mixed_max                 1956    1004     2     6  ok
-  tlm_scalar_x8              973     788     2     3  ok
+  cmd_no_args                122    3076     2     1  ok
+  example                    641    3495     2     2  ok
+  mixed_max                 1844    3558     2     5  ok
+  tlm_scalar_x8              973    3342     2     3  ok
 
 All 4 modules fit.
 ```
