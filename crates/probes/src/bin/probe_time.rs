@@ -10,5 +10,5 @@ pub fn main() {
     let a = now();
     let b = now();
     messagef!(Diagnostic, "{:?}", a);
-    serial_out!(bool, 1).send(a <= b);
+    serial_out!(bool, RESULT_PORT).send(a <= b);
 }

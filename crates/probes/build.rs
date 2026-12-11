@@ -16,12 +16,23 @@ fn main() {
     let dictionary = fprime_dictionary::parse(&std::fs::canonicalize(DICTIONARY).unwrap());
     let mut out = String::new();
 
+    // The plan's ports, by name, so the probes and the fuzzer's model cannot disagree.
+    for (name, port) in [
+        ("CONTROL_PORT", plan::CONTROL_PORT),
+        ("VALUE_PORT", plan::VALUE_PORT),
+        ("RESULT_PORT", plan::RESULT_PORT),
+    ] {
+        writeln!(out, "pub const {name}: i32 = {port};").unwrap();
+    }
+    writeln!(out).unwrap();
+
     let serial: Vec<String> = plan::serial_types(&dictionary)
         .iter()
         .map(|ty| {
             let t = plan::rust_type(ty);
             format!(
-                "let v = serial_in!({t}, 0).recv_block();\n{}serial_out!({t}, 0).send(v);",
+                "let v = serial_in!({t}, VALUE_PORT).recv_block();\n\
+                 {}serial_out!({t}, VALUE_PORT).send(v);",
                 events(&dictionary, ty)
             )
         })
@@ -35,7 +46,7 @@ fn main() {
             let t = plan::rust_type(&channel.type_name);
             let read = plan::accessor("Tlm", &channel.name);
             format!(
-                "let (v, _) = {read}();\n{}serial_out!({t}, 0).send(v);",
+                "let (v, _) = {read}();\n{}serial_out!({t}, VALUE_PORT).send(v);",
                 events(&dictionary, &channel.type_name)
             )
         })
@@ -49,7 +60,7 @@ fn main() {
             let t = plan::rust_type(&prm.type_name);
             let read = plan::accessor("Prm", &prm.name);
             format!(
-                "let v = {read}();\n{}serial_out!({t}, 0).send(v);",
+                "let v = {read}();\n{}serial_out!({t}, VALUE_PORT).send(v);",
                 events(&dictionary, &prm.type_name)
             )
         })
@@ -64,7 +75,7 @@ fn main() {
             let mut args = Vec::new();
             for (i, param) in cmd.formal_params.iter().enumerate() {
                 let t = plan::rust_type(&param.type_name);
-                writeln!(body, "let a{i} = serial_in!({t}, 0).recv_block();").unwrap();
+                writeln!(body, "let a{i} = serial_in!({t}, VALUE_PORT).recv_block();").unwrap();
                 // The accessor takes a string argument as `&str`.
                 if is_string(&dictionary, &param.type_name) {
                     args.push(format!("a{i}.as_str()"));
@@ -77,7 +88,7 @@ fn main() {
                 body,
                 "let r = {call}({});\n\
                  messagef!(Diagnostic, \"{{:?}}\", r);\n\
-                 serial_out!(i32, 1).send(r as i32);",
+                 serial_out!(i32, RESULT_PORT).send(r as i32);",
                 args.join(", ")
             )
             .unwrap();

@@ -17,5 +17,5 @@ include!(concat!(env!("OUT_DIR"), "/probes.rs"));
 
 /// The probe index the fuzzer chose for this run.
 pub fn which() -> u32 {
-    serial_in!(u32, 4).recv_block()
+    serial_in!(u32, CONTROL_PORT).recv_block()
 }

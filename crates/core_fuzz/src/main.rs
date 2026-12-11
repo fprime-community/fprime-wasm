@@ -13,6 +13,7 @@ mod rng;
 use case::{Family, Inputs, Probes};
 use fprime_test::interpreter::{self, Limits, host::script};
 use rng::Rng;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -20,24 +21,40 @@ use std::time::{Duration, Instant};
 
 const USAGE: &str = "\
 usage: core_fuzz [--seconds S] [--cases N] [--start SEED] [--family F,...]
-                 [--ignore CATEGORY,...] [--target-dir DIR] [--repro SEED]
+                 [--ignore CATEGORY,...] [--target-dir DIR] [--big-stack DIR]
+                 [--repro SEED]
 
-Build the probes first:
-    cargo build --release --target wasm32v1-none -p probes
+Build the probes first, into a target dir of their own:
+    cargo build --release --target wasm32v1-none -p probes --target-dir target/probes
 
---seconds   stop after this long (default 60 unless --cases is given)
---cases     stop after this many cases
---start     first case seed (default 1); each case's seed is the one after the last
---family    serial, telemetry, parameter, command, time (default all)
---ignore    finding categories not to report, e.g. non-utf8-accepted
---repro     run one seed and print everything about it; give the same --family
---big-stack target dir of a build of the probes with a larger guest stack (default
-            <target-dir>/probes-8k), to tell a stack overflow from any other memory trap:
+--seconds    stop after this long (default 60 unless --cases is given)
+--cases      stop after this many cases
+--start      first case seed (default 1); each case's seed is the one after the last
+--family     serial, telemetry, parameter, command, time (default all)
+--ignore     finding categories to look past, e.g. non-utf8-accepted: a case is judged
+             by the first thing it gets wrong that is not one of these
+--repro      run one seed and print everything about it; give the same --family and
+             --ignore
+--target-dir target dir the probes were built into (default target/probes)
+--big-stack  target dir of a build of the probes with a larger guest stack (default
+             <target-dir>-8k), to tell a stack overflow from any other memory trap:
     cargo build --release --target wasm32v1-none -p probes --target-dir target/probes-8k \\
         --config 'target.wasm32v1-none.rustflags=[\"-Clink-args=-zstack-size=8192\"]'";
 
+/// Every flag; each takes a value.
+const FLAGS: &[&str] = &[
+    "--seconds",
+    "--cases",
+    "--start",
+    "--family",
+    "--ignore",
+    "--target-dir",
+    "--big-stack",
+    "--repro",
+];
+
 struct Options {
-    seconds: Option<f64>,
+    seconds: Option<Duration>,
     cases: Option<u64>,
     start: u64,
     families: Vec<Family>,
@@ -48,14 +65,13 @@ struct Options {
 }
 
 fn parse() -> Result<Options, String> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut options = Options {
         seconds: None,
         cases: None,
         start: 1,
         families: Family::ALL.to_vec(),
         ignore: BTreeSet::new(),
-        target_dir: manifest.join("../../target"),
+        target_dir: workspace().join("target/probes"),
         big_stack: None,
         repro: None,
     };
@@ -63,6 +79,9 @@ fn parse() -> Result<Options, String> {
     while let Some(flag) = args.next() {
         if flag == "--help" || flag == "-h" {
             return Err(USAGE.to_string());
+        }
+        if !FLAGS.contains(&flag.as_str()) {
+            return Err(format!("unexpected argument `{flag}`\n\n{USAGE}"));
         }
         let value = args
             .next()
@@ -73,11 +92,9 @@ fn parse() -> Result<Options, String> {
         };
         match flag.as_str() {
             "--seconds" => {
-                options.seconds = Some(
-                    value
-                        .parse()
-                        .map_err(|_| format!("`--seconds` needs a number, not `{value}`"))?,
-                )
+                options.seconds = Some(seconds(&value).ok_or_else(|| {
+                    format!("`--seconds` needs a length of time in seconds, not `{value}`")
+                })?)
             }
             "--cases" => options.cases = Some(number(&value)?),
             "--start" => options.start = number(&value)?,
@@ -91,13 +108,28 @@ fn parse() -> Result<Options, String> {
                     .map(|name| Family::parse(name).ok_or_else(|| format!("no family `{name}`")))
                     .collect::<Result<_, _>>()?
             }
-            _ => return Err(format!("unexpected argument `{flag}`\n\n{USAGE}")),
+            _ => unreachable!("`{flag}` is in FLAGS"),
         }
     }
     if options.seconds.is_none() && options.cases.is_none() {
-        options.seconds = Some(60.0);
+        options.seconds = Some(Duration::from_secs(60));
     }
     Ok(options)
+}
+
+/// A `--seconds` value: a length of time that is not negative, not NaN, and ends at an
+/// instant the clock can name.
+fn seconds(value: &str) -> Option<Duration> {
+    let seconds = Duration::try_from_secs_f64(value.parse().ok()?).ok()?;
+    Instant::now().checked_add(seconds).map(|_| seconds)
+}
+
+/// The workspace this crate is in, two levels up.
+fn workspace() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("the crate is in `crates/core_fuzz`")
 }
 
 /// The interpreter limits a probe runs under: the on-board defaults, but with room for the
@@ -145,11 +177,19 @@ impl Fuzzer {
             .map_err(|err| format!("{err:#}"))
     }
 
-    /// Run `case` and judge it. A memory trap, or a run that used the whole guest stack, is
-    /// run again against the big-stack build. If the trap goes away there, the stack was its
-    /// cause: that is one finding, saying how much stack the case needed, and whatever the
-    /// big-stack run then gets wrong — which the overflow hid — is another.
-    fn examine(&self, case: &case::Case) -> Vec<oracle::Finding> {
+    /// Run `case` and judge it, looking past the categories in `ignore`.
+    ///
+    /// A memory trap, or a run whose only fault was to use the whole guest stack, is run
+    /// again against the big-stack build. If the trap goes away there, the stack was its
+    /// cause: that is one finding, and whatever the big-stack run then gets wrong — which
+    /// the overflow hid — is another.
+    fn examine(&self, case: &case::Case, ignore: &BTreeSet<String>) -> Vec<oracle::Finding> {
+        let mut findings = self.judge(case, ignore);
+        findings.retain(|found| !ignore.contains(found.category));
+        findings
+    }
+
+    fn judge(&self, case: &case::Case, ignore: &BTreeSet<String>) -> Vec<oracle::Finding> {
         let report = match self.run(case) {
             Ok(report) => report,
             Err(err) => {
@@ -159,38 +199,120 @@ impl Fuzzer {
                 }];
             }
         };
-        let Some(found) = oracle::check(case, &report) else {
-            return Vec::new();
-        };
+        let found = oracle::check(case, &report, ignore);
         let memory_trap = |r: &interpreter::Report| matches!(&r.outcome, interpreter::Outcome::Trapped(why) if why != "Host");
-        if !(memory_trap(&report) || found.category == "stack") {
-            return vec![found];
+        let trapped = memory_trap(&report);
+        // Asked of the run and not of `found`: an ignored category must not keep a trap
+        // from the big-stack build, where what the trap hid can be seen.
+        if !(trapped || found.as_ref().is_some_and(|f| f.category == "stack")) {
+            return found.into_iter().collect();
         }
         let Some(big) = &self.big_stack else {
-            return vec![found];
+            return found.into_iter().collect();
         };
         let Ok(big_report) = self.run_module(big, case) else {
-            return vec![found];
+            return found.into_iter().collect();
         };
         if memory_trap(&big_report) {
-            return vec![found];
+            return found.into_iter().collect();
         }
-        let reserved = report.guest_stack.as_ref().map_or(0, |s| s.reserved);
-        let needed = big_report.guest_stack.as_ref().map_or(0, |s| s.used);
-        let mut findings = vec![oracle::Finding {
-            category: if memory_trap(&report) {
-                "stack-overflow"
-            } else {
-                "stack"
-            },
-            detail: format!(
-                "{}: needs {needed} bytes of guest stack, {reserved} reserved ({:?})",
-                case.label, report.outcome
+        let reserved = report.guest_stack.map_or(0, |s| s.reserved);
+        let (roomy, needed) = big_report
+            .guest_stack
+            .map_or((0, 0), |s| (s.reserved, s.used));
+        // `used` is the bytes the big-stack run wrote, which is how much stack the case
+        // needs only if it is more than the stock stack holds. It can be less: the run
+        // may have ended early for another reason, or what overflowed was only read.
+        let detail = match (trapped, needed.cmp(&reserved)) {
+            (_, Ordering::Greater) | (false, Ordering::Equal) => {
+                format!("needs {needed} bytes of guest stack, {reserved} reserved")
+            }
+            (true, _) => format!(
+                "traps with {reserved} bytes of guest stack and not with {roomy}, of which \
+                 it wrote {needed}"
             ),
+            (false, Ordering::Less) => format!(
+                "used all {reserved} bytes of guest stack, but wrote only {needed} of {roomy}"
+            ),
+        };
+        let mut findings = vec![oracle::Finding {
+            category: if trapped { "stack-overflow" } else { "stack" },
+            detail: format!("{}: {detail} ({:?})", case.label, report.outcome),
         }];
-        findings.extend(oracle::check(case, &big_report));
+        findings.extend(oracle::check(case, &big_report, ignore));
         findings
     }
+}
+
+/// Where a target dir holds `family`'s module.
+fn module_path(target_dir: &Path, family: Family) -> PathBuf {
+    target_dir
+        .join("wasm32v1-none/release")
+        .join(format!("{}.wasm", family.module()))
+}
+
+/// A source of `module` that has changed since it was built, if there is one: the module
+/// is then not what the tree builds now, and its findings would be about older code.
+///
+/// The sources are the ones cargo lists in the dep-info file it leaves beside each binary.
+/// A module without one was not built in place and is taken as it is.
+fn stale_source(module: &Path) -> Option<PathBuf> {
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let built = modified(module)?;
+    let info = std::fs::read_to_string(module.with_extension("d")).ok()?;
+    let (_, sources) = info.lines().next()?.split_once(": ")?;
+    dep_info_paths(sources)
+        .into_iter()
+        // One that is gone says nothing: the tree may only have moved.
+        .find(|source| modified(source).is_some_and(|changed| changed > built))
+}
+
+/// The paths in a dep-info rule, which separates them with spaces and escapes their own.
+fn dep_info_paths(rule: &str) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let mut path = String::new();
+    let mut chars = rule.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&' ') => {
+                chars.next();
+                path.push(' ');
+            }
+            ' ' if !path.is_empty() => paths.push(PathBuf::from(std::mem::take(&mut path))),
+            ' ' => {}
+            c => path.push(c),
+        }
+    }
+    if !path.is_empty() {
+        paths.push(PathBuf::from(path));
+    }
+    paths
+}
+
+/// The modules `families` need from `target_dir`: `Ok(None)` if it does not hold them all,
+/// an error if it holds one that is out of date.
+fn load(
+    target_dir: &Path,
+    families: &[Family],
+) -> Result<Option<BTreeMap<Family, Vec<u8>>>, String> {
+    let mut modules = BTreeMap::new();
+    for &family in families {
+        let path = module_path(target_dir, family);
+        let Ok(bytes) = std::fs::read(&path) else {
+            return Ok(None);
+        };
+        if let Some(source) = stale_source(&path) {
+            return Err(format!(
+                "{} was built before {} last changed; build the probes in {} again (see \
+                 --help)",
+                path.display(),
+                source.display(),
+                target_dir.display()
+            ));
+        }
+        modules.insert(family, bytes);
+    }
+    Ok(Some(modules))
 }
 
 fn main() -> ExitCode {
@@ -202,41 +324,35 @@ fn main() -> ExitCode {
         }
     };
 
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let dictionary_path =
-        manifest.join("../../fprime_dictionary/src/test/RefTopologyDictionary.json");
+    let dictionary_path = workspace().join("fprime_dictionary/src/test/RefTopologyDictionary.json");
     let dictionary = fprime_dictionary::parse(&dictionary_path);
 
-    let mut modules = BTreeMap::new();
-    for &family in &options.families {
-        let path = options
-            .target_dir
-            .join("wasm32v1-none/release")
-            .join(format!("{}.wasm", family.module()));
-        match std::fs::read(&path) {
-            Ok(bytes) => {
-                modules.insert(family, bytes);
-            }
-            Err(err) => {
-                eprintln!("could not read {}: {err}\n\n{USAGE}", path.display());
-                return ExitCode::from(2);
-            }
+    let modules = match load(&options.target_dir, &options.families) {
+        Ok(Some(modules)) => modules,
+        Ok(None) => {
+            eprintln!(
+                "could not read the probe modules in {}\n\n{USAGE}",
+                options.target_dir.display()
+            );
+            return ExitCode::from(2);
         }
-    }
-    let big_dir = options
-        .big_stack
-        .clone()
-        .unwrap_or_else(|| options.target_dir.join("probes-8k"));
-    let big_stack = options
-        .families
-        .iter()
-        .map(|&family| {
-            let path = big_dir
-                .join("wasm32v1-none/release")
-                .join(format!("{}.wasm", family.module()));
-            std::fs::read(path).ok().map(|bytes| (family, bytes))
-        })
-        .collect::<Option<BTreeMap<_, _>>>();
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    let big_dir = options.big_stack.clone().unwrap_or_else(|| {
+        let mut name = options.target_dir.clone().into_os_string();
+        name.push("-8k");
+        PathBuf::from(name)
+    });
+    let big_stack = match load(&big_dir, &options.families) {
+        Ok(big_stack) => big_stack,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
     if big_stack.is_none() {
         eprintln!(
             "note: no big-stack build in {}; memory traps will not be told apart from stack \
@@ -253,25 +369,29 @@ fn main() -> ExitCode {
     };
 
     if let Some(seed) = options.repro {
-        return repro(&fuzzer, seed);
+        return repro(&fuzzer, seed, &options.ignore);
     }
 
+    let started = Instant::now();
     let deadline = options
         .seconds
-        .map(|s| Instant::now() + Duration::from_secs_f64(s));
-    let started = Instant::now();
+        .and_then(|seconds| started.checked_add(seconds));
     // (category, label) -> (cases, first seed, detail)
     let mut findings: BTreeMap<(&'static str, String), (u64, u64, String)> = BTreeMap::new();
     let mut ran: BTreeMap<Family, u64> = BTreeMap::new();
     let mut seed = options.start;
     let mut cases = 0u64;
-    // A seed picks its family from the list it ran with, so a repro needs the same list.
-    let family_flag = if options.families == Family::ALL {
-        String::new()
-    } else {
+    // A seed picks its family from the list it ran with, and a case is judged by what is
+    // not ignored, so a repro needs both as they are here.
+    let mut repro_flags = String::new();
+    if options.families != Family::ALL {
         let names: Vec<&str> = options.families.iter().map(|f| f.name()).collect();
-        format!(" --family {}", names.join(","))
-    };
+        repro_flags.push_str(&format!(" --family {}", names.join(",")));
+    }
+    if !options.ignore.is_empty() {
+        let categories: Vec<&str> = options.ignore.iter().map(String::as_str).collect();
+        repro_flags.push_str(&format!(" --ignore {}", categories.join(",")));
+    }
 
     loop {
         if options.cases.is_some_and(|n| cases >= n)
@@ -281,16 +401,12 @@ fn main() -> ExitCode {
         }
         let case = fuzzer.case(seed);
         *ran.entry(case.family).or_default() += 1;
-        for found in fuzzer
-            .examine(&case)
-            .into_iter()
-            .filter(|f| !options.ignore.contains(f.category))
-        {
+        for found in fuzzer.examine(&case, &options.ignore) {
             let entry = findings
                 .entry((found.category, case.label.clone()))
                 .or_insert_with(|| {
                     println!(
-                        "FINDING [{}] seed {seed}\n  {}\n  repro: --repro {seed}{family_flag}\n",
+                        "FINDING [{}] seed {seed}\n  {}\n  repro: --repro {seed}{repro_flags}\n",
                         found.category,
                         found.detail.replace('\n', "\n  "),
                     );
@@ -323,7 +439,7 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn repro(fuzzer: &Fuzzer, seed: u64) -> ExitCode {
+fn repro(fuzzer: &Fuzzer, seed: u64, ignore: &BTreeSet<String>) -> ExitCode {
     let case = fuzzer.case(seed);
     println!("seed {seed}: {} (probe {})", case.label, case.index);
     println!("inputs:");
@@ -367,7 +483,7 @@ fn repro(fuzzer: &Fuzzer, seed: u64) -> ExitCode {
     for issue in &report.recording.issues {
         println!("  host: {}", issue.message);
     }
-    let findings = fuzzer.examine(&case);
+    let findings = fuzzer.examine(&case, ignore);
     if findings.is_empty() {
         println!("\nno finding");
         return ExitCode::SUCCESS;
@@ -391,4 +507,27 @@ fn hex(bytes: &[u8]) -> String {
         .map(|b| format!("{b:02x}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dep_info_paths_are_split_on_unescaped_spaces() {
+        assert_eq!(
+            dep_info_paths("/a/b.rs /my\\ dir/c.rs  /d\\e.rs"),
+            ["/a/b.rs", "/my dir/c.rs", "/d\\e.rs"].map(PathBuf::from)
+        );
+        assert!(dep_info_paths("").is_empty());
+    }
+
+    #[test]
+    fn seconds_must_be_a_length_of_time() {
+        assert_eq!(seconds("1.5"), Some(Duration::from_millis(1500)));
+        assert_eq!(seconds("0"), Some(Duration::ZERO));
+        for bad in ["-1", "nan", "inf", "1e300", "soon", ""] {
+            assert_eq!(seconds(bad), None, "{bad}");
+        }
+    }
 }
