@@ -131,7 +131,10 @@ pub fn module(shared: &Ctx) -> HostModule {
                         (None, None) => zero(state, ptr, len),
                     };
                     if let Err(brk) = write {
-                        if raw.is_some() {
+                        // Only if that is why: a time that fits can still fail to be
+                        // written, and then the buffer is at fault and not the script.
+                        let room = usize::try_from(len).ok();
+                        if raw.is_some_and(|time| room.is_some_and(|room| time.len() > room)) {
                             shared.borrow_mut().warn(format!(
                                 "the supplied time does not fit the {len}-byte buffer the \
                                  sequence provided"

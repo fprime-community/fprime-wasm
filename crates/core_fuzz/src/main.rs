@@ -101,10 +101,22 @@ fn parse() -> Result<Options, String> {
             "--repro" => options.repro = Some(number(&value)?),
             "--target-dir" => options.target_dir = PathBuf::from(value),
             "--big-stack" => options.big_stack = Some(PathBuf::from(value)),
-            "--ignore" => options.ignore = value.split(',').map(str::to_string).collect(),
+            "--ignore" => {
+                options.ignore = list(&value)
+                    .map(|name| {
+                        if oracle::CATEGORIES.contains(&name) {
+                            Ok(name.to_string())
+                        } else {
+                            Err(format!(
+                                "no category `{name}`; there are {}",
+                                oracle::CATEGORIES.join(", ")
+                            ))
+                        }
+                    })
+                    .collect::<Result<_, _>>()?
+            }
             "--family" => {
-                options.families = value
-                    .split(',')
+                options.families = list(&value)
                     .map(|name| Family::parse(name).ok_or_else(|| format!("no family `{name}`")))
                     .collect::<Result<_, _>>()?
             }
@@ -115,6 +127,14 @@ fn parse() -> Result<Options, String> {
         options.seconds = Some(Duration::from_secs(60));
     }
     Ok(options)
+}
+
+/// The names in a comma-separated flag value, whatever the spacing.
+fn list(value: &str) -> impl Iterator<Item = &str> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
 }
 
 /// A `--seconds` value: a length of time that is not negative, not NaN, and ends at an
@@ -178,17 +198,18 @@ impl Fuzzer {
     }
 
     /// Run `case` and judge it, looking past the categories in `ignore`.
-    ///
-    /// A memory trap, or a run whose only fault was to use the whole guest stack, is run
-    /// again against the big-stack build. If the trap goes away there, the stack was its
-    /// cause: that is one finding, and whatever the big-stack run then gets wrong — which
-    /// the overflow hid — is another.
     fn examine(&self, case: &case::Case, ignore: &BTreeSet<String>) -> Vec<oracle::Finding> {
         let mut findings = self.judge(case, ignore);
         findings.retain(|found| !ignore.contains(found.category));
         findings
     }
 
+    /// What `case` gets wrong, which may still include a finding `ignore` names.
+    ///
+    /// A memory trap, or a run whose only fault was to use the whole guest stack, is run
+    /// again against the big-stack build. If the trap goes away there, the stack was its
+    /// cause: that is one finding, and whatever the big-stack run then gets wrong — which
+    /// the overflow hid — is another.
     fn judge(&self, case: &case::Case, ignore: &BTreeSet<String>) -> Vec<oracle::Finding> {
         let report = match self.run(case) {
             Ok(report) => report,
@@ -251,20 +272,13 @@ fn module_path(target_dir: &Path, family: Family) -> PathBuf {
         .join(format!("{}.wasm", family.module()))
 }
 
-/// A source of `module` that has changed since it was built, if there is one: the module
-/// is then not what the tree builds now, and its findings would be about older code.
-///
-/// The sources are the ones cargo lists in the dep-info file it leaves beside each binary.
-/// A module without one was not built in place and is taken as it is.
-fn stale_source(module: &Path) -> Option<PathBuf> {
-    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    let built = modified(module)?;
+/// The sources `module` was built from: the ones cargo lists in the dep-info file it
+/// leaves beside each binary. `None` if there is no such file to read, as for a module
+/// copied out of its target dir.
+fn sources(module: &Path) -> Option<Vec<PathBuf>> {
     let info = std::fs::read_to_string(module.with_extension("d")).ok()?;
     let (_, sources) = info.lines().next()?.split_once(": ")?;
-    dep_info_paths(sources)
-        .into_iter()
-        // One that is gone says nothing: the tree may only have moved.
-        .find(|source| modified(source).is_some_and(|changed| changed > built))
+    Some(dep_info_paths(sources))
 }
 
 /// The paths in a dep-info rule, which separates them with spaces and escapes their own.
@@ -289,30 +303,56 @@ fn dep_info_paths(rule: &str) -> Vec<PathBuf> {
     paths
 }
 
-/// The modules `families` need from `target_dir`: `Ok(None)` if it does not hold them all,
-/// an error if it holds one that is out of date.
-fn load(
-    target_dir: &Path,
-    families: &[Family],
-) -> Result<Option<BTreeMap<Family, Vec<u8>>>, String> {
+/// Why a target dir's probes cannot be used.
+enum Unusable {
+    /// A module could not be read: which, and why.
+    Unread(PathBuf, std::io::Error),
+    /// A module is older than this source of it, so it is not what the tree builds now
+    /// and its findings would be about older code.
+    Stale(PathBuf, PathBuf),
+}
+
+/// The modules `families` need from `target_dir`, each checked against its sources.
+fn load(target_dir: &Path, families: &[Family]) -> Result<BTreeMap<Family, Vec<u8>>, Unusable> {
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let mut modules = BTreeMap::new();
+    let mut unchecked = false;
     for &family in families {
         let path = module_path(target_dir, family);
-        let Ok(bytes) = std::fs::read(&path) else {
-            return Ok(None);
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(err) => return Err(Unusable::Unread(path, err)),
         };
-        if let Some(source) = stale_source(&path) {
-            return Err(format!(
-                "{} was built before {} last changed; build the probes in {} again (see \
-                 --help)",
-                path.display(),
-                source.display(),
-                target_dir.display()
-            ));
+        match (modified(&path), sources(&path)) {
+            (Some(built), Some(sources)) => {
+                // A source that is gone says nothing: the tree may only have moved.
+                let changed = |source: &PathBuf| modified(source).is_some_and(|at| at > built);
+                if let Some(source) = sources.into_iter().find(changed) {
+                    return Err(Unusable::Stale(path, source));
+                }
+            }
+            _ => unchecked = true,
         }
         modules.insert(family, bytes);
     }
-    Ok(Some(modules))
+    if unchecked {
+        eprintln!(
+            "note: cargo's dep-info is not beside the probes in {}, so they cannot be checked \
+             against their sources",
+            target_dir.display()
+        );
+    }
+    Ok(modules)
+}
+
+/// What to tell the user about a stale module in `target_dir`.
+fn stale(target_dir: &Path, module: &Path, source: &Path) -> String {
+    format!(
+        "{} was built before {} last changed; build the probes in {} again (see --help)",
+        module.display(),
+        source.display(),
+        target_dir.display()
+    )
 }
 
 fn main() -> ExitCode {
@@ -328,28 +368,32 @@ fn main() -> ExitCode {
     let dictionary = fprime_dictionary::parse(&dictionary_path);
 
     let modules = match load(&options.target_dir, &options.families) {
-        Ok(Some(modules)) => modules,
-        Ok(None) => {
-            eprintln!(
-                "could not read the probe modules in {}\n\n{USAGE}",
-                options.target_dir.display()
-            );
+        Ok(modules) => modules,
+        Err(Unusable::Unread(path, err)) => {
+            eprintln!("could not read {}: {err}\n\n{USAGE}", path.display());
             return ExitCode::from(2);
         }
-        Err(message) => {
-            eprintln!("{message}");
+        Err(Unusable::Stale(module, source)) => {
+            eprintln!("{}", stale(&options.target_dir, &module, &source));
             return ExitCode::from(2);
         }
     };
     let big_dir = options.big_stack.clone().unwrap_or_else(|| {
-        let mut name = options.target_dir.clone().into_os_string();
+        // Beside the probes, by name: `target/probes/` gives `target/probes-8k` too.
+        let mut name = options
+            .target_dir
+            .file_name()
+            .unwrap_or_default()
+            .to_os_string();
         name.push("-8k");
-        PathBuf::from(name)
+        options.target_dir.with_file_name(name)
     });
     let big_stack = match load(&big_dir, &options.families) {
-        Ok(big_stack) => big_stack,
-        Err(message) => {
-            eprintln!("{message}");
+        Ok(big_stack) => Some(big_stack),
+        // It is optional, so one that is not there is only worth a note.
+        Err(Unusable::Unread(..)) => None,
+        Err(Unusable::Stale(module, source)) => {
+            eprintln!("{}", stale(&big_dir, &module, &source));
             return ExitCode::from(2);
         }
     };
@@ -520,6 +564,15 @@ mod tests {
             ["/a/b.rs", "/my dir/c.rs", "/d\\e.rs"].map(PathBuf::from)
         );
         assert!(dep_info_paths("").is_empty());
+    }
+
+    #[test]
+    fn lists_ignore_spacing() {
+        assert_eq!(
+            list("abi-size, stack ,,trap").collect::<Vec<_>>(),
+            ["abi-size", "stack", "trap"]
+        );
+        assert_eq!(list(" ").count(), 0);
     }
 
     #[test]

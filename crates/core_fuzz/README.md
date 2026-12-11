@@ -18,8 +18,10 @@ cargo run --release -p core_fuzz -- --seconds 60
 The probes get a target dir of their own because they are not sequences to fly: they need
 more heap than the on-board limits `fprime-wasm verify` checks the modules in
 `target/wasm32v1-none/release` against. `core_fuzz` does not build them, but it refuses to
-run a module older than its sources, so a fix to the library is never judged on probes
-built before it: build both sets again.
+run a module older than one of the sources cargo's dep-info lists beside it, so a fix to
+the library is never judged on probes built before it: build both sets again. That is as
+far as the check goes: it does not see a change of compiler flags or of the linker, and a
+module copied elsewhere without its `.d` file is run as it is, with a note.
 
 Every finding prints the seed that found it; `--repro SEED` reruns that one case and prints
 its inputs, the calls the model wanted, the calls the guest made and how the run ended. A
@@ -64,7 +66,7 @@ stack the case used there, and anything the big-stack run then gets wrong is rep
 | `abi-size` | The guest offered the host a buffer of a size other than the type's wire size |
 | `rust-panic` | `panic(0)`: the library panicked without a named code |
 | `stack-overflow` | Trapped with the stock 512-byte guest stack, and not with 8 KiB |
-| `stack` | Passed, but used the whole guest stack |
+| `stack` | Used the whole guest stack, and did not trap for it |
 | `trap` | Any other trap |
 | `panic-code` | Panicked, but with a code other than the model's |
 | `missed-panic` | Should have refused a value and did not |

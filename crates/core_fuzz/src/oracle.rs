@@ -15,6 +15,25 @@ const HOST_TRAP: &str = "Host";
 /// The longest event text `messagef!` holds before it must cut or fail.
 const MESSAGE_BUFFER: usize = 120;
 
+/// Every category a finding can have, for `--ignore` to check a name against.
+pub const CATEGORIES: &[&str] = &[
+    "abi-size",
+    "rust-panic",
+    "stack-overflow",
+    "stack",
+    "trap",
+    "panic-code",
+    "missed-panic",
+    "event-text",
+    "echo",
+    "command-encoding",
+    "non-utf8-accepted",
+    "cmd-response-unchecked",
+    "trace",
+    "hang",
+    "harness",
+];
+
 #[derive(Clone, Debug)]
 pub struct Finding {
     /// Short, stable, for grouping and `--ignore`: `abi-size`, `rust-panic`, ...
@@ -292,6 +311,66 @@ mod tests {
             "{}",
             found[0].detail
         );
+    }
+
+    /// `--ignore` refuses a name not in `CATEGORIES`, so every category must be there.
+    #[test]
+    fn every_category_can_be_ignored() {
+        let ends = [
+            End::Nominal,
+            End::Panic(code::TRUNCATED),
+            End::HostTrap,
+            End::NonUtf8,
+            End::BadResponse,
+        ];
+        let outcomes = [
+            Outcome::Returned,
+            Outcome::Exited(1),
+            Outcome::Panicked(code::RUST_PANIC),
+            Outcome::Panicked(code::INVALID_ENUM),
+            trapped("MemoryOutOfBounds"),
+            trapped("Host"),
+            Outcome::Suspended,
+            Outcome::OutOfInstructions,
+        ];
+        for end in &ends {
+            for outcome in &outcomes {
+                for stack_full in [false, true] {
+                    let category = end_category(end, outcome, stack_full);
+                    assert!(CATEGORIES.contains(&category), "{category}");
+                }
+            }
+        }
+
+        let calls = [
+            Want::Recv {
+                port: 0,
+                capacity: 1,
+            },
+            Want::Telemetry { id: 1, len: 1 },
+            Want::Parameter { id: 1, len: 1 },
+            Want::Time { len: 11 },
+            event("7"),
+            Want::Send {
+                port: 0,
+                payload: vec![7],
+            },
+            Want::Command {
+                opcode: 1,
+                payload: Vec::new(),
+            },
+            Want::Other("sleep".to_string()),
+        ];
+        let case = case(Vec::new(), End::Nominal);
+        for want in &calls {
+            for got in &calls {
+                let category = mismatch(&case, want, got).category;
+                assert!(CATEGORIES.contains(&category), "{category}");
+            }
+        }
+        // The two no function above returns: a full stack that did not end the run, and
+        // the interpreter failing.
+        assert!(CATEGORIES.contains(&"stack") && CATEGORIES.contains(&"harness"));
     }
 
     /// A full stack is a finding of its own unless it is already the stack overflow.
