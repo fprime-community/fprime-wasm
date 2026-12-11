@@ -7,7 +7,7 @@
 mod fixture;
 
 use fprime_test::interpreter;
-use fprime_test::interpreter::{Call, Kind, Limits, Report, Script};
+use fprime_test::interpreter::{Call, Kind, Limits, Outcome, Report, Script};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -21,6 +21,11 @@ struct Scripted {
     telemetry: Vec<Vec<u8>>,
     reads: usize,
     clock_us: Option<u64>,
+    /// The status every telemetry read returns, and every parameter read.
+    telemetry_status: Option<i32>,
+    parameter_status: Option<i32>,
+    /// The serialized time every clock read returns.
+    time: Option<Vec<u8>>,
 }
 
 impl Script for Scripted {
@@ -39,8 +44,20 @@ impl Script for Scripted {
         Some(self.telemetry[index].clone())
     }
 
+    fn telemetry_status(&mut self, _id: i64) -> Option<i32> {
+        self.telemetry_status
+    }
+
+    fn parameter_status(&mut self, _id: i64) -> Option<i32> {
+        self.parameter_status
+    }
+
     fn now_us(&mut self) -> Option<u64> {
         self.clock_us
+    }
+
+    fn time_bytes(&mut self) -> Option<Vec<u8>> {
+        self.time.clone()
     }
 }
 
@@ -109,6 +126,134 @@ fn script_gives_guest_clock() {
         },
     );
     assert!(report.outcome.is_nominal(), "{:?}", report.outcome);
+}
+
+/// A script may fail a telemetry read: the guest gets the status, and so does the recording.
+#[test]
+fn script_sets_telemetry_status() {
+    // 1 is Fw::TlmValid::INVALID.
+    let (report, _) = run_scripted(
+        "reader",
+        Scripted {
+            telemetry_status: Some(1),
+            ..Scripted::default()
+        },
+    );
+
+    assert_eq!(
+        report.outcome,
+        Outcome::Panicked(interp::PanicCode::TlmInvalid as i32)
+    );
+    assert!(
+        matches!(
+            report.recording.calls.first(),
+            Some(Call::Telemetry { status: 1, .. })
+        ),
+        "{:?}",
+        report.recording.calls
+    );
+}
+
+/// The same for a parameter, whose statuses are not telemetry's: 1 is valid, 0 is not.
+#[test]
+fn script_sets_parameter_status() {
+    let (valid, _) = run_scripted("parameter", Scripted::default());
+    assert!(valid.outcome.is_nominal(), "{:?}", valid.outcome);
+    assert!(
+        matches!(
+            valid.recording.calls.first(),
+            Some(Call::Parameter { status: 1, .. })
+        ),
+        "{:?}",
+        valid.recording.calls
+    );
+
+    // 0 is Fw::ParamValid::UNINIT.
+    let (uninit, _) = run_scripted(
+        "parameter",
+        Scripted {
+            parameter_status: Some(0),
+            ..Scripted::default()
+        },
+    );
+    assert_eq!(
+        uninit.outcome,
+        Outcome::Panicked(interp::PanicCode::PrmUninit as i32)
+    );
+    assert!(
+        matches!(
+            uninit.recording.calls.first(),
+            Some(Call::Parameter { status: 0, .. })
+        ),
+        "{:?}",
+        uninit.recording.calls
+    );
+}
+
+/// What the `clock` fixture sent back: the time it read, as it serializes.
+fn time_read(report: &Report) -> Vec<u8> {
+    report
+        .recording
+        .calls
+        .iter()
+        .find_map(|call| match call {
+            Call::SerialSend { payload, .. } => Some(payload.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no time was sent back: {:?}", report.recording.calls))
+}
+
+/// A script may give the time as bytes, base and context included, and they win over
+/// `now_us`. A short value is zero-padded, as a telemetry value is.
+#[test]
+fn script_gives_raw_time() {
+    // TB_WORKSTATION_TIME, context 7, 9 s, 5 us.
+    let time = vec![0, 2, 7, 0, 0, 0, 9, 0, 0, 0, 5];
+    let (report, _) = run_scripted(
+        "clock",
+        Scripted {
+            clock_us: Some(3_500_000),
+            time: Some(time.clone()),
+            ..Scripted::default()
+        },
+    );
+    assert!(report.outcome.is_nominal(), "{:?}", report.outcome);
+    assert_eq!(time_read(&report), time);
+
+    let (padded, _) = run_scripted(
+        "clock",
+        Scripted {
+            time: Some(vec![0, 3, 1]),
+            ..Scripted::default()
+        },
+    );
+    assert!(padded.outcome.is_nominal(), "{:?}", padded.outcome);
+    assert_eq!(time_read(&padded), [0, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+/// A time longer than the guest's buffer traps, as it would on board, and the recording
+/// says why: without the warning it would read as the sequence faulting.
+#[test]
+fn script_time_too_long_traps_with_a_warning() {
+    let (report, _) = run_scripted(
+        "clock",
+        Scripted {
+            time: Some(vec![0; 12]),
+            ..Scripted::default()
+        },
+    );
+
+    assert_eq!(report.outcome, Outcome::Trapped("Host".to_string()));
+    assert_eq!(report.recording.calls, [Call::Time { len: 11 }]);
+    let warnings: Vec<&str> = report
+        .recording
+        .issues_of(Kind::Warning)
+        .map(|issue| issue.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        ["the supplied time does not fit the 11-byte buffer the sequence provided"]
+    );
 }
 
 /// A script that declines everything must behave exactly as no script at all.

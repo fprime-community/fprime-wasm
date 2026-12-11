@@ -1,0 +1,16 @@
+[package]
+name = "probes"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+fprime_core = { path = "../../fprime_core" }
+
+[build-dependencies]
+fprime_build = { path = "../../fprime_build" }
+fprime_dictionary = { path = "../../fprime_dictionary" }
+
+[lib]
+test = false
+bench = false

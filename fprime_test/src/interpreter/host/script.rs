@@ -15,8 +15,21 @@ pub trait Script {
         None
     }
 
+    /// The status `tlm` returns for that read; `None` is `TLM_VALID`. Asked after the value
+    /// is written, so a script can pair a value with the status it arrives under.
+    fn telemetry_status(&mut self, id: i64) -> Option<i32> {
+        let _ = id;
+        None
+    }
+
     /// The same, for a parameter.
     fn parameter(&mut self, id: i64) -> Option<Vec<u8>> {
+        let _ = id;
+        None
+    }
+
+    /// The status `prm` returns for that read; `None` is `PARAM_VALID`.
+    fn parameter_status(&mut self, id: i64) -> Option<i32> {
         let _ = id;
         None
     }
@@ -57,6 +70,13 @@ pub trait Script {
 
     /// Microseconds since the F Prime epoch, for `time`. `None` reports all zeroes.
     fn now_us(&mut self) -> Option<u64> {
+        None
+    }
+
+    /// The serialized `Fw::Time` for `time`, verbatim, for a time base or context
+    /// [`Script::now_us`] cannot express. Zero-padded to the guest's buffer, and a value
+    /// longer than it traps, as for telemetry. `None` defers to `now_us`.
+    fn time_bytes(&mut self) -> Option<Vec<u8>> {
         None
     }
 }

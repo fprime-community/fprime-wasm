@@ -120,15 +120,26 @@ pub fn module(shared: &Ctx) -> HostModule {
                         return ControlFlow::Break(HostFunctionBreak::Trap);
                     }
                     // An unscripted run has no clock and reports zeroes.
+                    let raw = shared.ask(|script| script.time_bytes()).flatten();
                     let now = shared.ask(|script| script.now_us()).flatten();
                     // Dropped before writing: a write can grow memory while the recording
                     // is held.
                     drop(recording);
-                    let write = match now {
-                        Some(us) => store(state, ptr, &super::script::serialize_time(us)),
-                        None => zero(state, ptr, len),
+                    let write = match (&raw, now) {
+                        (Some(bytes), _) => store_value(state, ptr, len, bytes),
+                        (None, Some(us)) => store(state, ptr, &super::script::serialize_time(us)),
+                        (None, None) => zero(state, ptr, len),
                     };
                     if let Err(brk) = write {
+                        // Only if that is why: a time that fits can still fail to be
+                        // written, and then the buffer is at fault and not the script.
+                        let room = usize::try_from(len).ok();
+                        if raw.is_some_and(|time| room.is_some_and(|room| time.len() > room)) {
+                            shared.borrow_mut().warn(format!(
+                                "the supplied time does not fit the {len}-byte buffer the \
+                                 sequence provided"
+                            ));
+                        }
                         return ControlFlow::Break(brk);
                     }
                     ControlFlow::Continue(None)
@@ -175,10 +186,14 @@ pub fn module(shared: &Ctx) -> HostModule {
                         return ControlFlow::Break(brk);
                     }
 
+                    let status = shared
+                        .ask(|script| script.telemetry_status(id))
+                        .flatten()
+                        .unwrap_or(abi::TLM_VALID);
                     recording.push(Call::Telemetry {
                         id,
                         value_len: value_len.unsigned_abs(),
-                        status: abi::TLM_VALID,
+                        status,
                     });
                     if canned.is_none() {
                         recording.inform(format!(
@@ -186,7 +201,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                          value, and `sets_telemetry` changes one mid-run"
                         ));
                     }
-                    ControlFlow::Continue(Some(Value::I32(abi::TLM_VALID)))
+                    ControlFlow::Continue(Some(Value::I32(status)))
                 }
             ),
             host_function!(
@@ -222,10 +237,14 @@ pub fn module(shared: &Ctx) -> HostModule {
                         return ControlFlow::Break(brk);
                     }
 
+                    let status = shared
+                        .ask(|script| script.parameter_status(id))
+                        .flatten()
+                        .unwrap_or(abi::PARAM_VALID);
                     recording.push(Call::Parameter {
                         id,
                         value_len: value_len.unsigned_abs(),
-                        status: abi::PARAM_VALID,
+                        status,
                     });
                     if canned.is_none() {
                         recording.inform(format!(
@@ -233,7 +252,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                          `sets_parameter` changes one mid-run"
                     ));
                     }
-                    ControlFlow::Continue(Some(Value::I32(abi::PARAM_VALID)))
+                    ControlFlow::Continue(Some(Value::I32(status)))
                 }
             ),
             host_function!(
@@ -437,6 +456,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                         recording.push(Call::SerialRecv {
                             index,
                             blocking,
+                            capacity: data_size.unsigned_abs(),
                             received: 0,
                             status: abi::QUEUE_EMPTY,
                         });
@@ -454,6 +474,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                                 recording.push(Call::SerialRecv {
                                     index,
                                     blocking,
+                                    capacity: data_size.unsigned_abs(),
                                     received: 0,
                                     status: abi::QUEUE_OK,
                                 });
@@ -476,6 +497,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                             recording.push(Call::SerialRecv {
                                 index,
                                 blocking,
+                                capacity: data_size.unsigned_abs(),
                                 received: message.len() as u32,
                                 status: abi::QUEUE_OK,
                             });
@@ -488,6 +510,7 @@ pub fn module(shared: &Ctx) -> HostModule {
                             recording.push(Call::SerialRecv {
                                 index,
                                 blocking,
+                                capacity: data_size.unsigned_abs(),
                                 received: 0,
                                 status: abi::QUEUE_EMPTY,
                             });
