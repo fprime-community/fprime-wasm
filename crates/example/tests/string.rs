@@ -40,7 +40,7 @@ fn derefs_to_str() {
     assert!(S8::try_from("too long by far").is_err());
 }
 
-/// Formatting is `write!` or `fprime_core::format!`; overflow is an error, not a cut.
+/// `write!` and `try_format!` refuse text that does not fit.
 #[test]
 fn formats_in_place() {
     let mut s = S8::new();
@@ -48,8 +48,52 @@ fn formats_in_place() {
     assert_eq!(s, "12-34");
     assert!(write!(s, "{}", 1234).is_err());
 
+    let s: S8 = fprime_core::try_format!(8, "{:>4}", 7).unwrap();
+    assert_eq!(s, "   7");
+    let s: Result<S8, _> = fprime_core::try_format!(8, "{:>9}", 7);
+    assert!(s.is_err());
+
+    // A later piece that does not fit is an error too, not what was written before it.
+    let s: Result<S8, _> = fprime_core::try_format!(8, "{}{}", "abcdef", "ghi");
+    assert!(s.is_err());
+}
+
+/// `format!` cuts text that does not fit to a prefix: the longest that ends on a whole
+/// character, with nothing after the cut, whatever the pieces it was written in.
+#[test]
+fn format_cuts_to_a_prefix() {
     let s: S8 = fprime_core::format!(8, "{:>4}", 7);
     assert_eq!(s, "   7");
+
+    // Text that fills the string exactly is whole, in one piece or several.
+    let s: S8 = fprime_core::format!(8, "{}", "abcdefgh");
+    assert_eq!(s, "abcdefgh");
+    let s: S8 = fprime_core::format!(8, "{}{}", "abcde", "fgh");
+    assert_eq!(s, "abcdefgh");
+
+    // A piece longer than the room left is cut, not dropped.
+    let s: S8 = fprime_core::format!(8, "{}-{}", 1234, 567890);
+    assert_eq!(s, "1234-567");
+
+    // The cut backs up to a whole character, and a piece that would fit after it is not
+    // written.
+    let s: S8 = fprime_core::format!(8, "{}{}", "€€€", "ab");
+    assert_eq!(s, "€€");
+
+    // A first character that does not fit leaves nothing.
+    let s: fprime_core::String<2, u16> = fprime_core::format!(2, "{}", "€");
+    assert_eq!(s, "");
+
+    // Nor is one written by a `Display` that ignored the cut.
+    struct Careless;
+    impl core::fmt::Display for Careless {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            let _ = f.write_str("€");
+            f.write_str("!")
+        }
+    }
+    let s: S8 = fprime_core::format!(8, "{:a<7}{}", "", Careless);
+    assert_eq!(s, "aaaaaaa");
 }
 
 /// Truncation keeps whole characters: 8 bytes of 3-byte characters keeps 6.
