@@ -1,0 +1,10 @@
+[package]
+name = "core_fuzz"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Fuzzes fprime_core through probe modules run against an adversarial host"
+
+[dependencies]
+fprime_dictionary = { path = "../../fprime_dictionary" }
+fprime_test = { path = "../../fprime_test" }

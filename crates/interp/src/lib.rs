@@ -1,8 +1,9 @@
 //! Fixtures for the interpreter harness.
 //!
 //! Each bin here is the smallest real sequence that reaches one behaviour
-//! `fprime_test::interpreter` has to report: a trap, an endless loop, a grow, a telemetry
-//! read. They are not examples of how to write a sequence — `crates/example` is that.
+//! `fprime_test::interpreter` has to report: a trap, an endless loop, a grow, a read of
+//! telemetry, a parameter or the clock. They are not examples of how to write a sequence —
+//! `crates/example` is that.
 #![no_std]
 #![allow(nonstandard_style)]
 #![allow(dead_code)]

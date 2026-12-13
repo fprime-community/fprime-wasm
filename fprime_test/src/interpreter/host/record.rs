@@ -63,6 +63,8 @@ pub enum Call {
     SerialRecv {
         index: i32,
         blocking: bool,
+        /// The buffer the guest offered, in bytes: a message longer than this traps.
+        capacity: u32,
         received: u32,
         status: i32,
     },

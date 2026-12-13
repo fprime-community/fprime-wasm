@@ -638,6 +638,7 @@ mod tests {
         let parked = vec![Call::SerialRecv {
             index: 2,
             blocking: true,
+            capacity: 0,
             received: 0,
             status: 1,
         }];
@@ -677,12 +678,14 @@ mod tests {
             Call::SerialRecv {
                 index: 0,
                 blocking: true,
+                capacity: 0,
                 received: 4,
                 status: 0,
             },
             Call::SerialRecv {
                 index: 0,
                 blocking: true,
+                capacity: 0,
                 received: 0,
                 status: 1,
             },
@@ -716,6 +719,7 @@ mod tests {
         let calls = vec![Call::SerialRecv {
             index: 0,
             blocking: true,
+            capacity: 0,
             received: 0,
             status: 0,
         }];

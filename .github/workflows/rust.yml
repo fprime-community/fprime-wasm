@@ -44,7 +44,7 @@ jobs:
         run: cargo build -p fprime-wasm
 
       - name: Test the host crates
-        run: cargo test -p fprime_dictionary -p fprime_build -p fprime_macros -p wasm_size -p fprime-wasm -p fprime_test
+        run: cargo test -p fprime_dictionary -p fprime_build -p fprime_macros -p wasm_size -p fprime-wasm -p fprime_test -p core_fuzz
 
       - name: Build the workspace for the host
         run: cargo build --workspace

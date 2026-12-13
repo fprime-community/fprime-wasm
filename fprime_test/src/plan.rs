@@ -280,6 +280,7 @@ impl Script for Context {
         self.advance(&Call::SerialRecv {
             index: port,
             blocking,
+            capacity: 0,
             received: message.as_ref().map(|m| m.len() as u32).unwrap_or(0),
             status: 0,
         });

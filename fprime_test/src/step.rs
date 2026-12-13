@@ -767,12 +767,14 @@ mod tests {
         let blocking_hit = Call::SerialRecv {
             index: 0,
             blocking: true,
+            capacity: 0,
             received: 4,
             status: 0,
         };
         let polling_miss = Call::SerialRecv {
             index: 0,
             blocking: false,
+            capacity: 0,
             received: 0,
             status: 1,
         };
