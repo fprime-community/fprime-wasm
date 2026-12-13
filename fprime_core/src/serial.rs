@@ -7,7 +7,7 @@ use crate::{Serializable, WireFormat};
 
 pub struct Queue<T: Serializable, const N: usize, W: WireFormat> {
     index: i32,
-    buffer: [u8; N],
+    buffer: UnsafeCell<[u8; N]>,
     wire: W,
     data: PhantomData<T>,
 }
@@ -42,10 +42,20 @@ impl<T: Serializable, const N: usize, W: WireFormat> Queue<T, N, W> {
 
         Queue {
             index,
-            buffer: [0; N],
+            buffer: UnsafeCell::new([0; N]),
             wire,
             data: Default::default(),
         }
+    }
+
+    /// The first `written` bytes of the buffer, as the host just filled them.
+    fn received(&self, written: u32) -> &[u8] {
+        // SAFETY: the host writes the buffer only during a `serial_recv`, and the one that
+        // filled it has returned. A guest is single-threaded, and both callers deserialize
+        // from this borrow and drop it before they return, so no other receive on this queue
+        // can start while it is live.
+        let buffer = unsafe { &*self.buffer.get() };
+        &buffer[0..(written as usize)]
     }
 
     pub fn recv_block(&self) -> T {
@@ -54,14 +64,14 @@ impl<T: Serializable, const N: usize, W: WireFormat> Queue<T, N, W> {
         let _ = unsafe {
             abi::serial_recv(
                 self.index,
-                self.buffer.as_ptr() as u32,
-                core::mem::size_of::<T>() as u32,
+                self.buffer.get() as u32,
+                N as u32,
                 (&mut written) as *mut u32 as u32,
                 /* blocking */ 0,
             )
         };
 
-        T::deserialize(&self.buffer[0..(written as usize)], self.wire)
+        T::deserialize(self.received(written), self.wire)
     }
 
     pub fn recv_poll(&self) -> Option<T> {
@@ -70,18 +80,15 @@ impl<T: Serializable, const N: usize, W: WireFormat> Queue<T, N, W> {
         let status = unsafe {
             abi::serial_recv(
                 self.index,
-                self.buffer.as_ptr() as u32,
-                core::mem::size_of::<T>() as u32,
+                self.buffer.get() as u32,
+                N as u32,
                 (&mut written) as *mut u32 as u32,
                 /* non blocking */ 1,
             )
         };
 
         if status == 0 {
-            Some(T::deserialize(
-                &self.buffer[0..(written as usize)],
-                self.wire,
-            ))
+            Some(T::deserialize(self.received(written), self.wire))
         } else {
             None
         }
