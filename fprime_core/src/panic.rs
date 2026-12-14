@@ -27,6 +27,12 @@ pub enum PanicCode {
     TooLargeForPrefix = 10,
     /// A serialized bool was neither `FW_SERIALIZE_TRUE_VALUE` nor `FW_SERIALIZE_FALSE_VALUE`
     InvalidBool = 11,
+    /// Failed to read PolyDb measurement
+    PolyMeasurementFailed = 12,
+    /// A PolyDb measurement was stale when read
+    PolyMeasurementStale = 13,
+    /// A PolyDb entry held a different type than the one it was read as
+    TypeConversionFailed = 14,
 }
 
 /// Exit the runtime due to a system/response failure

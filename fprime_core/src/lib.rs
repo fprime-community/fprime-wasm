@@ -1,10 +1,14 @@
 #![no_std]
 
+// Lets `fprime_macros` output, which names this crate as `::fprime_core`, expand inside it too.
+extern crate self as fprime_core;
+
 mod abi;
 mod cmd;
 mod konst;
 mod log;
 mod panic;
+pub mod poly;
 mod prm;
 mod serial;
 mod serializable;

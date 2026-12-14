@@ -153,6 +153,9 @@ pub(crate) fn generate_descriptors_to_file<W: ?Sized + Write>(
     if let Some((qualifier, tokens)) = desc::responses(dict) {
         descs.push(Definition { qualifier, tokens });
     }
+    if let Some((qualifier, tokens)) = desc::poly_entries(dict) {
+        descs.push(Definition { qualifier, tokens });
+    }
 
     let descs: CodeTree = descs.into();
     let tokens = descs.module_nesting("Desc");

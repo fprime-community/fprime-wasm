@@ -1,7 +1,7 @@
 //! The `fprime_v1` host module: nominal by default — commands succeed, reads look valid,
 //! sleeps return at once — and whatever the installed [`Script`] says instead.
 //!
-//! * `functions` — the twelve functions [`crate::abi::FUNCTIONS`] lists
+//! * `functions` — the functions [`crate::abi::FUNCTIONS`] lists
 //! * `traps` — argument checks mirroring `WasmSequencerHost.cpp`
 //! * `record` — calls made and divergences the guest cannot see
 //! * `script` — the answers a test supplies as the run proceeds
@@ -15,7 +15,7 @@ mod traps;
 
 pub use functions::module;
 pub use record::{Call, Issues, Kind, Recording, Stop};
-pub use script::Script;
+pub use script::{PolyEntry, Script};
 
 use super::Limits;
 use std::cell::{RefCell, RefMut};

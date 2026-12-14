@@ -1,6 +1,42 @@
 pub mod Desc {
     #[allow(unused_imports)]
     use fprime_core::*;
+    impl fprime_core::desc::PolyEntry for crate::Dict::Svc::PolyDbCfg::PolyDbEntry {
+        fn id(self) -> i64 {
+            self as i64
+        }
+        fn path(self) -> &'static str {
+            match self {
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_00 => {
+                    "POLYDB_ENTRY_00"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_01 => {
+                    "POLYDB_ENTRY_01"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_03 => {
+                    "POLYDB_ENTRY_03"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_04 => {
+                    "POLYDB_ENTRY_04"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_05 => {
+                    "POLYDB_ENTRY_05"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_06 => {
+                    "POLYDB_ENTRY_06"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_07 => {
+                    "POLYDB_ENTRY_07"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_08 => {
+                    "POLYDB_ENTRY_08"
+                }
+                crate::Dict::Svc::PolyDbCfg::PolyDbEntry::POLYDB_ENTRY_09 => {
+                    "POLYDB_ENTRY_09"
+                }
+            }
+        }
+    }
     pub mod Cmd {
         #[allow(unused_imports)]
         use fprime_core::*;

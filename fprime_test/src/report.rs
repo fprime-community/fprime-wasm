@@ -374,6 +374,8 @@ fn same_kind(matcher: &Matcher, call: &Call) -> bool {
             )
             | (Matcher::TelemetryRead { .. }, Call::Telemetry { .. })
             | (Matcher::ParameterRead { .. }, Call::Parameter { .. })
+            | (Matcher::PolyRead { .. }, Call::PolyRead { .. })
+            | (Matcher::PolyWrite { .. }, Call::PolyWrite { .. })
     )
 }
 
@@ -405,6 +407,7 @@ pub(crate) fn verdict(plan: &Context, walk: &Walk, outcome: &Outcome) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::plan::Point;
     use crate::step::Step;
     use crate::step::{IntoCommand, Where, cmd, event};
 
@@ -817,7 +820,7 @@ mod tests {
                 path: "Ref.power.BatteryVoltage",
                 shown: "21.5".into(),
                 reads: 0,
-                is_parameter: false,
+                point: Point::Telemetry,
             },
         );
         let walk = crate::plan::walk(&plan.steps, &[], &[]);

@@ -33,6 +33,8 @@ pub const FUNCTIONS: &[Function] = &[
     Function { name: "asleep", params: "I", returns: "" },
     Function { name: "serial_send", params: "iii", returns: "" },
     Function { name: "serial_recv", params: "iiiii", returns: "i" },
+    Function { name: "poly_read", params: "Iiiii", returns: "i" },
+    Function { name: "poly_write", params: "Iiiiii", returns: "" },
 ];
 
 pub fn function(name: &str) -> Option<&'static Function> {
@@ -60,6 +62,67 @@ pub const QUEUE_EMPTY: i32 = 1;
 
 /// `FprimeBlockingType::BLOCKING`, the `block_type` argument to `serial_recv`.
 pub const BLOCKING: i32 = 0;
+
+/// `PolyDbMeasurementStatus::OK`, which `poly_read` returns for a good measurement and
+/// `poly_write` stores. `fprime_core::poly` panics on either other status.
+pub const POLY_OK: i32 = 0;
+
+/// `PolyDbMeasurementStatus::FAILURE`.
+pub const POLY_FAILURE: i32 = 1;
+
+/// `PolyDbMeasurementStatus::STALE`: what `PolyDb` reports for an entry until it is first
+/// written.
+pub const POLY_STALE: i32 = 2;
+
+/// `FPRIME_POLY_VALUE_MAX_SIZE`, `Fw::PolyType::SERIALIZED_SIZE`: an `I32` type tag and up to
+/// eight value bytes. `poly_read` traps on a smaller buffer, `poly_write` on a larger value.
+pub const POLY_VALUE_MAX_SIZE: u32 = 12;
+
+/// Width of the big-endian `FprimePolyType` tag leading a serialized PolyDb value.
+pub const POLY_TAG_BYTES: usize = 4;
+
+/// `FprimePolyType`, the tag leading a serialized PolyDb value, and how many value bytes
+/// follow it. These assume `FW_HAS_16_BIT`, `FW_HAS_32_BIT` and `FW_HAS_64_BIT`, as in the
+/// default configuration.
+pub const POLY_TYPES: &[(i32, &str, usize)] = &[
+    (0, "NONE", 0),
+    (1, "U8", 1),
+    (2, "I8", 1),
+    (3, "U16", 2),
+    (4, "I16", 2),
+    (5, "U32", 4),
+    (6, "I32", 4),
+    (7, "U64", 8),
+    (8, "I64", 8),
+    (9, "F32", 4),
+    (10, "F64", 8),
+    (11, "BOOL", 1),
+    // A host pointer: never passed to or accepted from a guest.
+    (12, "PTR", 8),
+];
+
+/// `FPRIME_POLY_TYPE_NONE`: an entry that has never been written.
+pub const POLY_TYPE_NONE: i32 = 0;
+
+/// `FPRIME_POLY_TYPE_PTR`: a host pointer, which the sequencer refuses in both directions.
+pub const POLY_TYPE_PTR: i32 = 12;
+
+/// The name and value width of a `FprimePolyType` tag, or `None` for one outside the enum.
+pub fn poly_type(tag: i32) -> Option<(&'static str, usize)> {
+    POLY_TYPES
+        .iter()
+        .find(|(t, _, _)| *t == tag)
+        .map(|(_, name, size)| (*name, *size))
+}
+
+/// `Svc.PolyDbCfg.PolyDbEntry`, whose constants are the only ids `poly_read` and `poly_write`
+/// accept.
+pub const POLYDB_ENTRY: &str = "Svc.PolyDbCfg.PolyDbEntry";
+
+/// `Svc.MeasurementStatus` is a `U8` with these three values; `poly_write` traps on any other.
+pub fn is_measurement_status(status: i32) -> bool {
+    matches!(status, POLY_OK | POLY_FAILURE | POLY_STALE)
+}
 
 /// Width of the `FwOpcodeType` prefix on an encoded command, big-endian as F Prime
 /// serialises everything.
@@ -169,6 +232,40 @@ mod tests {
     fn looks_up_functions_by_name() {
         assert_eq!(function("tlm").expect("tlm is registered").params, "Iiiii");
         assert!(function("no_such_host_function").is_none());
+    }
+
+    /// `WasmSequencerHost.cpp` registers these two as `"Iiiii" -> "i"` and `"Iiiiii" -> ""`.
+    #[test]
+    fn polydb_functions_have_the_hosts_signatures() {
+        let read = function("poly_read").expect("poly_read is registered");
+        assert_eq!((read.params, read.returns), ("Iiiii", "i"));
+        let write = function("poly_write").expect("poly_write is registered");
+        assert_eq!((write.params, write.returns), ("Iiiiii", ""));
+    }
+
+    /// The largest value, tag included, is what both buffers are sized against.
+    #[test]
+    fn the_widest_poly_value_fills_the_buffer() {
+        let widest = POLY_TYPES
+            .iter()
+            .filter(|(tag, _, _)| *tag != POLY_TYPE_PTR)
+            .map(|(_, _, size)| POLY_TAG_BYTES + size)
+            .max();
+        assert_eq!(widest, Some(POLY_VALUE_MAX_SIZE as usize));
+        assert_eq!(poly_type(11), Some(("BOOL", 1)));
+        assert_eq!(poly_type(13), None);
+        assert_eq!(poly_type(-1), None);
+    }
+
+    #[test]
+    fn only_three_measurement_statuses_are_valid() {
+        for status in [POLY_OK, POLY_FAILURE, POLY_STALE] {
+            assert!(is_measurement_status(status), "{status}");
+        }
+        // 256 would alias OK if narrowed to the U8 serial type.
+        for status in [-1, 3, 256] {
+            assert!(!is_measurement_status(status), "{status}");
+        }
     }
 
     /// One-based, and the guest's `EventSeverity` matches. Off by one here mislabels

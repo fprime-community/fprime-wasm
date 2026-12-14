@@ -43,6 +43,63 @@ impl PartialOrd for crate::Dict::Fw::TimeValue {
         self.useconds.partial_cmp(&other.useconds)
     }
 }
+/// The time and value buffers a PolyDb call passes the host.
+#[doc(hidden)]
+#[inline(always)]
+fn __poly_buffers() -> (
+    &'static mut [u8],
+    &'static mut [u8; fprime_core::poly::VALUE_MAX_SIZE],
+) {
+    const { assert!(fprime_core::poly::VALUE_MAX_SIZE <= crate ::__SCRATCH_SIZE) };
+    unsafe {
+        (
+            core::slice::from_raw_parts_mut(
+                (&raw mut crate::__TIME) as *mut u8,
+                crate::__TIME_SIZE,
+            ),
+            &mut *((&raw mut crate::__SCRATCH)
+                as *mut [u8; fprime_core::poly::VALUE_MAX_SIZE]),
+        )
+    }
+}
+/// A number or `bool` that can be read from and written to the PolyDb.
+///
+/// ```ignore
+/// use crate::Dict::Svc::PolyDbCfg::PolyDbEntry::*;
+///
+/// let (speed, when) = f32::read_poly(POLYDB_ENTRY_00);
+/// (speed * 2.0).write_poly(POLYDB_ENTRY_01);
+/// ```
+pub trait PolyDbValue: fprime_core::poly::PolyType {
+    /// Read entry `id` and the time it was last written. The sequence fails if the
+    /// entry is stale, has never been written, or holds a different type.
+    fn read_poly(
+        id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry,
+    ) -> (Self, crate::Dict::Fw::TimeValue) {
+        use fprime_core::Serializable;
+        let (__time, __value) = crate::__poly_buffers();
+        let value = fprime_core::poly::read(id as i64, __time, __value, crate::Wire);
+        (value, crate::Dict::Fw::TimeValue::deserialize(__time, crate::Wire))
+    }
+    /// Write this value to entry `id`, stamped with the current time.
+    fn write_poly(&self, id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry) {
+        let (__time, __value) = crate::__poly_buffers();
+        unsafe { fprime_core::time::time_read(__time) };
+        fprime_core::poly::write(self, id as i64, __time, __value, crate::Wire);
+    }
+    /// Write this value to entry `id`, stamped with `time`.
+    fn write_poly_time(
+        &self,
+        id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry,
+        time: crate::Dict::Fw::TimeValue,
+    ) {
+        use fprime_core::Serializable;
+        let (__time, __value) = crate::__poly_buffers();
+        time.serialize_to(__time, &mut 0, crate::Wire);
+        fprime_core::poly::write(self, id as i64, __time, __value, crate::Wire);
+    }
+}
+impl<T: fprime_core::poly::PolyType> PolyDbValue for T {}
 pub mod Dict {
     #[allow(unused_imports)]
     use fprime_core::*;
@@ -249,6 +306,34 @@ pub mod Dict {
             use fprime_core::*;
             /// A string constant
             pub const DEFAULT_SEQ_BASE_DIR: &'static str = "/seq";
+        }
+        pub mod PolyDbCfg {
+            #[allow(unused_imports)]
+            use fprime_core::*;
+            /// Define a set of PolyDb entries on a project-specific
+            /// basis.
+            #[derive(Clone, Copy, Debug, Eq, PartialEq, Serializable)]
+            #[repr(u32)]
+            pub enum PolyDbEntry {
+                /// Entry 0
+                POLYDB_ENTRY_00 = 0,
+                /// Entry 1
+                POLYDB_ENTRY_01 = 1,
+                /// Entry 2
+                POLYDB_ENTRY_03 = 2,
+                /// Entry 4
+                POLYDB_ENTRY_04 = 3,
+                /// Entry 5
+                POLYDB_ENTRY_05 = 4,
+                /// Entry 6
+                POLYDB_ENTRY_06 = 5,
+                /// Entry 7
+                POLYDB_ENTRY_07 = 6,
+                /// Entry 8
+                POLYDB_ENTRY_08 = 7,
+                /// Entry 9
+                POLYDB_ENTRY_09 = 8,
+            }
         }
     }
 }

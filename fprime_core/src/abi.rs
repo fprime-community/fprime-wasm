@@ -145,6 +145,53 @@ unsafe extern "C" {
         actual_size_ptr: u32,
         block_type: i32,
     ) -> i32;
+
+    /// Read an entry from the PolyDb
+    ///
+    /// The entry's update time is written to time_ptr and its value, serialized as described at
+    /// FprimePolyType, to value_ptr. Only the value's serialized bytes are written: its type tag
+    /// gives its length. The sequence fails if the entry has never been written or holds a pointer.
+    ///
+    /// # Arguments
+    ///
+    /// * entry_id The [PolyDbCfg.PolyDbEntry] ID to read from PolyDb.
+    ///                 An ID that is not a PolyDbEntry constant traps the sequence
+    /// * time_ptr Guest memory address to write polydb update time
+    /// * time_size Size allocated for time_ptr, must equal Fw::Time::SERIALIZED_SIZE
+    /// * value_ptr Guest memory address to write the entry's serialized value
+    /// * value_size Size allocated for value_ptr, at least FPRIME_POLY_VALUE_MAX_SIZE, so
+    ///                   the read fits whichever type the entry holds
+    ///
+    /// returns: i32 (Svc::PolyDbMeasurementStatus) status on the validity of the measurement in the DB.
+    pub(crate) unsafe fn poly_read(
+        entry_id: i64,
+        time_ptr: u32,
+        time_size: u32,
+        value_ptr: u32,
+        value_size: u32,
+    ) -> i32;
+
+    /// Write an entry to the PolyDb
+    ///
+    /// # Arguments
+    ///
+    /// * entry_id The [PolyDbCfg.PolyDbEntry] ID to write to PolyDb.
+    ///            An ID that is not a PolyDbEntry constant traps the sequence
+    /// * status Measurement status to store. A value outside PolyDbMeasurementStatus traps the sequence
+    /// * time_ptr Guest memory address to read polydb update time, a serialized Fw::Time
+    /// * time_size Size allocated for time_ptr, must equal Fw::Time::SERIALIZED_SIZE
+    /// * value_ptr Guest memory address of the entry's serialized value (see FprimePolyType)
+    /// * value_size Size of the serialized value at value_ptr, at most FPRIME_POLY_VALUE_MAX_SIZE.
+    ///              The sequence fails if these bytes do not hold a whole, valid value, or the
+    ///                   time is not a valid Fw::Time; bytes past the value are ignored
+    pub(crate) unsafe fn poly_write(
+        entry_id: i64,
+        status: i32,
+        time_ptr: u32,
+        time_size: u32,
+        value_ptr: u32,
+        value_size: u32,
+    );
 }
 
 /// Host-build stand-ins for the `fprime_v1` imports; every one aborts.
@@ -218,6 +265,27 @@ mod host {
         _block_type: i32,
     ) -> i32 {
         off_target("serial_recv")
+    }
+
+    pub(crate) unsafe fn poly_read(
+        _entry_id: i64,
+        _time_ptr: u32,
+        _time_size: u32,
+        _value_ptr: u32,
+        _value_size: u32,
+    ) -> i32 {
+        off_target("poly_read");
+    }
+
+    pub(crate) unsafe fn poly_write(
+        _entry_id: i64,
+        _status: i32,
+        _time_ptr: u32,
+        _time_size: u32,
+        _value_ptr: u32,
+        _value_size: u32,
+    ) {
+        off_target("poly_write");
     }
 }
 

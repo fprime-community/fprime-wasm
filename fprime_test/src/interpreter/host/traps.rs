@@ -42,6 +42,101 @@ pub(super) fn bad_port(index: i32, ports: i32, function: &str) -> Option<String>
     })
 }
 
+/// A PolyDb entry id that is not a `PolyDbEntry` constant: cast directly it would alias a
+/// different, valid entry, so the sequencer traps. `known` is the dictionary's answer, when
+/// there is one; without it only `PolyDbEntry`'s `U32` range is checked.
+pub(super) fn bad_poly_entry(entry: i64, known: Option<bool>, function: &str) -> Option<String> {
+    let valid = known.unwrap_or_else(|| (0..=abi::MAX_ID).contains(&entry));
+    (!valid).then(|| {
+        format!(
+            "{function} named PolyDb entry {entry}, which is not a {} constant; the sequencer \
+             traps the guest",
+            abi::POLYDB_ENTRY
+        )
+    })
+}
+
+/// `poly_read` needs room for the widest value whatever the entry holds, so a buffer is
+/// judged against `FPRIME_POLY_VALUE_MAX_SIZE` rather than against the type read.
+pub(super) fn poly_read_too_small(len: i32) -> Option<String> {
+    (len < 0 || len.unsigned_abs() < abi::POLY_VALUE_MAX_SIZE).then(|| {
+        format!(
+            "poly_read was given a {len}-byte value buffer; the sequencer needs at least {} so \
+             any type fits, and traps on less",
+            abi::POLY_VALUE_MAX_SIZE
+        )
+    })
+}
+
+/// `poly_write` copies the value into a `Fw::PolyType`-sized host buffer.
+pub(super) fn poly_write_too_large(len: i32) -> Option<String> {
+    (len < 0 || len.unsigned_abs() > abi::POLY_VALUE_MAX_SIZE).then(|| {
+        format!(
+            "poly_write was given a {len}-byte value; the largest serialized PolyDb value is {} \
+             bytes and the sequencer traps on more",
+            abi::POLY_VALUE_MAX_SIZE
+        )
+    })
+}
+
+/// A status outside `Svc.MeasurementStatus`, range-checked before narrowing to its `U8`.
+pub(super) fn bad_measurement_status(status: i32) -> Option<String> {
+    (!abi::is_measurement_status(status)).then(|| {
+        format!(
+            "poly_write was given measurement status {status}; only 0 (OK), 1 (FAILURE) and 2 \
+             (STALE) are valid and the sequencer traps on anything else"
+        )
+    })
+}
+
+/// The value bytes `poly_write` would deserialize into a `Fw::PolyType`: the tag and the
+/// value it sizes, bytes past which are ignored. `Err` is why the sequencer would reject it:
+/// a truncated value, an unknown tag, a value with no type, or a host pointer.
+pub(super) fn poly_value(bytes: &[u8]) -> Result<&[u8], String> {
+    let Some(tag) = bytes.get(..abi::POLY_TAG_BYTES) else {
+        return Err(format!(
+            "poly_write was given {} bytes, too few for the {}-byte type tag; the sequencer \
+             fails the sequence",
+            bytes.len(),
+            abi::POLY_TAG_BYTES
+        ));
+    };
+    let tag = i32::from_be_bytes(tag.try_into().expect("sliced to the tag's width"));
+    let Some((name, size)) = abi::poly_type(tag) else {
+        return Err(format!(
+            "poly_write was given type tag {tag}, which is not an FprimePolyType; the sequencer \
+             fails the sequence"
+        ));
+    };
+    if tag == abi::POLY_TYPE_NONE || tag == abi::POLY_TYPE_PTR {
+        return Err(format!(
+            "poly_write was given a {name} value, which the sequencer refuses to store; it fails \
+             the sequence"
+        ));
+    }
+    bytes.get(..abi::POLY_TAG_BYTES + size).ok_or_else(|| {
+        format!(
+            "poly_write was given {} bytes for a {name}, which needs {}; the sequencer fails the \
+             sequence",
+            bytes.len(),
+            abi::POLY_TAG_BYTES + size
+        )
+    })
+}
+
+/// A serialized `Fw::Time` whose microseconds are a whole second or more, which
+/// `Fw::Time::deserializeFrom` rejects.
+pub(super) fn bad_poly_time(time: &[u8]) -> Option<String> {
+    // `timeBase: U16`, `timeContext: U8`, `seconds: U32`, then `useconds: U32`.
+    let useconds = u32::from_be_bytes(time.get(7..11)?.try_into().ok()?);
+    (useconds >= 1_000_000).then(|| {
+        format!(
+            "poly_write was given a time with {useconds} microseconds, which Fw::Time rejects; \
+             the sequencer fails the sequence"
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +170,63 @@ mod tests {
         // The bound applies to `asleep` too, not just relative sleeps.
         let message = sleep_too_long(u64::MAX, "absolute").expect("rejected");
         assert!(message.contains("absolute"), "{message}");
+    }
+
+    #[test]
+    fn a_poly_entry_must_be_a_dictionary_constant() {
+        assert!(bad_poly_entry(3, Some(true), "poly_read").is_none());
+        // The dictionary's answer wins over the range.
+        assert!(bad_poly_entry(3, Some(false), "poly_read").is_some());
+        // Without one, only the range is checked.
+        assert!(bad_poly_entry(abi::MAX_ID, None, "poly_read").is_none());
+        assert!(bad_poly_entry(-1, None, "poly_write").is_some());
+        assert!(bad_poly_entry(abi::MAX_ID + 1, None, "poly_write").is_some());
+    }
+
+    #[test]
+    fn poly_buffers_are_judged_against_the_widest_value() {
+        assert!(poly_read_too_small(12).is_none());
+        assert!(poly_read_too_small(64).is_none());
+        // Enough for this entry's `u8` is not enough: the size must not depend on the type.
+        assert!(poly_read_too_small(5).is_some());
+        assert!(poly_read_too_small(-1).is_some());
+
+        assert!(poly_write_too_large(5).is_none());
+        assert!(poly_write_too_large(12).is_none());
+        assert!(poly_write_too_large(13).is_some());
+        assert!(poly_write_too_large(-1).is_some());
+    }
+
+    #[test]
+    fn a_measurement_status_must_be_one_of_three() {
+        assert!(bad_measurement_status(0).is_none());
+        assert!(bad_measurement_status(2).is_none());
+        // 256 narrowed to a U8 would alias OK.
+        assert!(bad_measurement_status(256).is_some());
+        assert!(bad_measurement_status(3).is_some());
+    }
+
+    #[test]
+    fn a_poly_value_is_its_tag_and_the_bytes_it_sizes() {
+        // U32 0x12345678, then a byte past the value that is ignored.
+        let value = [0, 0, 0, 5, 0x12, 0x34, 0x56, 0x78, 0xAA];
+        assert_eq!(poly_value(&value), Ok(&value[..8]));
+        // One byte short of a U32.
+        assert!(poly_value(&value[..7]).is_err());
+        assert!(poly_value(&[0, 0, 0]).is_err());
+        // No type, a host pointer, and a tag past the enum.
+        assert!(poly_value(&[0, 0, 0, 0]).is_err());
+        assert!(poly_value(&[0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+        assert!(poly_value(&[0, 0, 0, 13, 0]).is_err());
+    }
+
+    #[test]
+    fn a_poly_time_must_have_fewer_than_a_million_microseconds() {
+        let mut time = [0u8; 11];
+        time[7..11].copy_from_slice(&999_999u32.to_be_bytes());
+        assert!(bad_poly_time(&time).is_none());
+        time[7..11].copy_from_slice(&1_000_000u32.to_be_bytes());
+        assert!(bad_poly_time(&time).is_some());
     }
 
     #[test]

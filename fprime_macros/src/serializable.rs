@@ -121,15 +121,15 @@ fn derive_enum(input: &DeriveInput, e: &DataEnum) -> syn::Result<TokenStream> {
         impl #impl_generics Serializable for #name #ty_generics #where_clause {
             const SIZE: usize = #repr::SIZE;
 
-            fn serialize_to<__W: fprime_core::WireFormat>(&self, __to: &mut [u8], __offset: &mut usize, __wire: __W) {
+            fn serialize_to<__W: ::fprime_core::WireFormat>(&self, __to: &mut [u8], __offset: &mut usize, __wire: __W) {
                 (*self as #repr).serialize_to(__to, __offset, __wire);
             }
 
-            fn deserialize_from<__W: fprime_core::WireFormat>(__from: &[u8], __offset: &mut usize, __wire: __W) -> Self {
+            fn deserialize_from<__W: ::fprime_core::WireFormat>(__from: &[u8], __offset: &mut usize, __wire: __W) -> Self {
                 let raw: #repr = Serializable::deserialize_from(__from, __offset, __wire);
                 match raw {
                     #(#match_branches)*
-                    _ => fprime_core::panic(fprime_core::PanicCode::InvalidEnum),
+                    _ => ::fprime_core::panic(::fprime_core::PanicCode::InvalidEnum),
                 }
             }
         }

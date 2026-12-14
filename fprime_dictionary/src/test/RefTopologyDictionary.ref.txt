@@ -971,6 +971,83 @@ Dictionary {
                 ),
             },
         ),
+        "Svc.PolyDbCfg.PolyDbEntry": Enum(
+            EnumType {
+                qualified_name: "Svc.PolyDbCfg.PolyDbEntry",
+                representation_type: Integer {
+                    name: U32,
+                },
+                enumerated_constants: [
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_00",
+                        value: 0,
+                        annotation: Some(
+                            "Entry 0",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_01",
+                        value: 1,
+                        annotation: Some(
+                            "Entry 1",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_03",
+                        value: 2,
+                        annotation: Some(
+                            "Entry 2",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_04",
+                        value: 3,
+                        annotation: Some(
+                            "Entry 4",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_05",
+                        value: 4,
+                        annotation: Some(
+                            "Entry 5",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_06",
+                        value: 5,
+                        annotation: Some(
+                            "Entry 6",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_07",
+                        value: 6,
+                        annotation: Some(
+                            "Entry 7",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_08",
+                        value: 7,
+                        annotation: Some(
+                            "Entry 8",
+                        ),
+                    },
+                    EnumConstant {
+                        name: "POLYDB_ENTRY_09",
+                        value: 8,
+                        annotation: Some(
+                            "Entry 9",
+                        ),
+                    },
+                ],
+                default: "Svc.PolyDbCfg.PolyDbEntry.POLYDB_ENTRY_00",
+                annotation: Some(
+                    "Define a set of PolyDb entries on a project-specific\nbasis.",
+                ),
+            },
+        ),
         "TimeBase": Enum(
             EnumType {
                 qualified_name: "TimeBase",

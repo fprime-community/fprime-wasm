@@ -50,8 +50,8 @@ pub mod wasm;
 
 pub use case::{Case, run};
 pub use step::{
-    CmdMatch, IntoCommand, SerialRecvMatch, SerialSendMatch, SleepMatch, cmd, serial_recv,
-    serial_send, sleep,
+    CmdMatch, IntoCommand, PolyValue, PolyWriteMatch, SerialRecvMatch, SerialSendMatch, SleepMatch,
+    cmd, poly_write, serial_recv, serial_send, sleep,
 };
 pub use test::{Pending, Test};
 

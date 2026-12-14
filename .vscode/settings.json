@@ -14,5 +14,16 @@
     "rust-analyzer.completion.callable.snippets": "fill_arguments",
     "rust-analyzer.completion.autoself.enable": false,
     "rust-analyzer.completion.postfix.enable": false,
-    "rust-analyzer.completion.autoimport.enable": false
+    "rust-analyzer.completion.autoimport.enable": false,
+
+    // Analyse as the sequences are built, so `cfg(target_family = "wasm")` code is live and
+    // the host stand-ins are the greyed-out side. One target covers the whole workspace.
+    "rust-analyzer.cargo.target": "wasm32v1-none",
+    // Check on save stays on the host: the host tools' dependencies need `std`, and every
+    // bin's test harness needs `test`, neither of which `wasm32v1-none` has. No `--target`
+    // here means the host, without naming a machine-specific triple.
+    "rust-analyzer.check.overrideCommand": [
+        "cargo", "check", "--workspace", "--all-targets", "--keep-going",
+        "--message-format=json-diagnostic-rendered-ansi"
+    ]
 }

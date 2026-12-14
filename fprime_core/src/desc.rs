@@ -67,6 +67,17 @@ impl<I: Serializable> Clone for Prm<I> {
 }
 impl<I: Serializable> Copy for Prm<I> {}
 
+/// A PolyDb entry, written in a test as the sequence writes it: `POLYDB_ENTRY_00`.
+///
+/// Implemented for the dictionary's `Svc.PolyDbCfg.PolyDbEntry` alongside the other
+/// descriptors, so the id and the dictionary name come from the one place.
+pub trait PolyEntry: Copy {
+    /// The entry's `PolyDbEntry` value, the id `poly_read` and `poly_write` carry.
+    fn id(self) -> i64;
+    /// The constant's dictionary name, e.g. `"POLYDB_ENTRY_00"`.
+    fn path(self) -> &'static str;
+}
+
 /// What a test may write where a point of wire type `I` is expected: the wire type itself,
 /// or a `&str` for a `string size N` point.
 ///

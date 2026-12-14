@@ -3,8 +3,8 @@
 //! [`Context`] implements [`Script`] to drive the run live, then [`walk`] re-derives the same
 //! match over the recording afterwards, using the same [`Matcher::matches`].
 
-use crate::interpreter::{Call, Outcome, Script};
-use crate::step::{Effect, Matcher, Step};
+use crate::interpreter::{Call, Outcome, PolyEntry, Script};
+use crate::step::{Effect, Matcher, PolyHeld, Step};
 use std::collections::BTreeMap;
 
 /// Successive values for one point, the last repeating.
@@ -72,13 +72,21 @@ impl Expected {
     }
 }
 
+/// Which kind of point a [`Supplied`] is, so its reads are counted from the right place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Point {
+    Telemetry,
+    Parameter,
+    Poly,
+}
+
 /// A supplied point, for the "what this test supplied" block of a failure message.
 #[derive(Debug, Clone)]
 pub(crate) struct Supplied {
     pub path: &'static str,
     pub shown: String,
     pub reads: usize,
-    pub is_parameter: bool,
+    pub point: Point,
 }
 
 #[derive(Default)]
@@ -108,6 +116,12 @@ pub(crate) struct Context {
     serial_taken: BTreeMap<i32, usize>,
     /// Arguments the sequence was invoked with.
     args: Option<Vec<u8>>,
+    /// What each PolyDb entry holds: what the test supplied, then what the sequence wrote.
+    poly: BTreeMap<i64, PolyHeld>,
+    /// How many times the sequence read each PolyDb entry, for the report.
+    poly_reads: BTreeMap<i64, usize>,
+    /// Ids of the dictionary's `PolyDbEntry` constants; `None` checks only their range.
+    pub(crate) poly_entries: Option<Vec<i64>>,
 
     /// Stop the run once every listed step has matched — for a sequence that never parks on
     /// its own.
@@ -154,6 +168,11 @@ impl Context {
         self.args = Some(args);
     }
 
+    pub(crate) fn give_poly(&mut self, entry: i64, held: PolyHeld, supplied: Supplied) {
+        self.poly.insert(entry, held);
+        self.supplied.push((entry, supplied));
+    }
+
     /// How many messages were queued on `port`, and how many the sequence took.
     pub(crate) fn serial_traffic(&self, port: i32) -> (usize, usize) {
         (
@@ -167,12 +186,13 @@ impl Context {
         self.supplied
             .iter()
             .map(|(id, entry)| {
-                let queue = match entry.is_parameter {
-                    true => self.parameters.get(id),
-                    false => self.telemetry.get(id),
+                let reads = match entry.point {
+                    Point::Telemetry => self.telemetry.get(id).map(Queue::reads),
+                    Point::Parameter => self.parameters.get(id).map(Queue::reads),
+                    Point::Poly => self.poly_reads.get(id).copied(),
                 };
                 Supplied {
-                    reads: queue.map(Queue::reads).unwrap_or(0),
+                    reads: reads.unwrap_or(0),
                     ..entry.clone()
                 }
             })
@@ -200,6 +220,9 @@ impl Context {
                 }
                 Effect::QueueSerial { port, message } => {
                     self.serial.entry(port).or_default().push(message);
+                }
+                Effect::SetPoly { entry, held } => {
+                    self.poly.insert(entry, held);
                 }
             }
         }
@@ -293,6 +316,44 @@ impl Script for Context {
             len: data.len() as u32,
             payload: data.to_vec(),
         });
+    }
+
+    fn poly_read(&mut self, entry: i64) -> Option<PolyEntry> {
+        let held = self.poly.get(&entry).cloned();
+        *self.poly_reads.entry(entry).or_insert(0) += 1;
+        // Advanced after reading, unlike telemetry: what a step sets is the *next* read.
+        self.advance(&Call::PolyRead {
+            entry,
+            status: 0,
+            value: Vec::new(),
+        });
+        held.map(|held| PolyEntry {
+            status: held.status,
+            time: held.time,
+            value: held.value,
+        })
+    }
+
+    fn poly_write(&mut self, entry: i64, status: i32, time: &[u8], value: &[u8]) {
+        // The run is the PolyDb: a write is what the next read sees.
+        self.poly.insert(
+            entry,
+            PolyHeld {
+                status,
+                time: time.to_vec(),
+                value: value.to_vec(),
+            },
+        );
+        self.advance(&Call::PolyWrite {
+            entry,
+            status,
+            time: time.to_vec(),
+            value: value.to_vec(),
+        });
+    }
+
+    fn is_poly_entry(&mut self, entry: i64) -> Option<bool> {
+        self.poly_entries.as_ref().map(|ids| ids.contains(&entry))
     }
 
     fn args(&mut self) -> Option<Vec<u8>> {
@@ -462,7 +523,7 @@ mod tests {
                 path: "c",
                 shown: "false, true".into(),
                 reads: 0,
-                is_parameter: false,
+                point: Point::Telemetry,
             },
         );
 
@@ -511,7 +572,7 @@ mod tests {
                 path: "Ready",
                 shown: "false".into(),
                 reads: 0,
-                is_parameter: false,
+                point: Point::Telemetry,
             },
         );
 

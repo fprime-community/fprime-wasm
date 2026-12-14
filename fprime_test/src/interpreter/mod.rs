@@ -24,7 +24,7 @@ use anyhow::Result;
 use std::sync::{Mutex, MutexGuard};
 
 pub use alloc::Usage;
-pub use host::{Call, Issues, Kind, Recording, Script, Stop};
+pub use host::{Call, Issues, Kind, PolyEntry, Recording, Script, Stop};
 pub use limits::Limits;
 pub use load::{Cost, Validated};
 pub use report::{GuestStack, Outcome, Report};

@@ -1,8 +1,10 @@
-//! The twelve functions `WasmSequencer` registers, with [`crate::abi::FUNCTIONS`]'s
-//! signatures. Traps live in [`super::traps`]; recorded divergences in [`super::record`].
+//! The functions `WasmSequencer` registers, with [`crate::abi::FUNCTIONS`]'s signatures. Traps live in [`super::traps`]; recorded divergences in [`super::record`].
 
 use super::memory::{i32_at, i64_at, load, store, store_value, zero};
-use super::traps::{bad_id, bad_port, bad_time_len, sleep_too_long};
+use super::traps::{
+    bad_id, bad_measurement_status, bad_poly_entry, bad_poly_time, bad_port, bad_time_len,
+    poly_read_too_small, poly_value, poly_write_too_large, sleep_too_long,
+};
 use super::{Call, Ctx, Stop};
 use crate::abi;
 use spacewasm::{Engine, HostFunction, HostFunctionBreak, HostFunctionResult, HostModule, Value};
@@ -527,6 +529,157 @@ pub fn module(shared: &Ctx) -> HostModule {
                             ControlFlow::Continue(Some(Value::I32(abi::QUEUE_EMPTY)))
                         }
                     }
+                }
+            ),
+            host_function!(
+                shared,
+                "poly_read",
+                |shared: &Ctx, state: &mut Engine, params: &[Value]| {
+                    let entry = i64_at(params, 0);
+                    let time_ptr = i32_at(params, 1);
+                    let time_len = i32_at(params, 2);
+                    let value_ptr = i32_at(params, 3);
+                    let value_len = i32_at(params, 4);
+
+                    let mut recording = shared.borrow_mut();
+                    // `wasmPolyRead`'s checks, in its order.
+                    let known = shared.ask(|script| script.is_poly_entry(entry)).flatten();
+                    if let Some(message) = bad_time_len(time_len, "poly_read")
+                        .or_else(|| poly_read_too_small(value_len))
+                        .or_else(|| bad_poly_entry(entry, known, "poly_read"))
+                    {
+                        recording.push(Call::PolyRead {
+                            entry,
+                            status: abi::POLY_STALE,
+                            value: Vec::new(),
+                        });
+                        recording.warn(message);
+                        return ControlFlow::Break(HostFunctionBreak::Trap);
+                    }
+
+                    // An entry nobody wrote is what `PolyDb` starts every entry as.
+                    let held = shared.ask(|script| script.poly_read(entry)).flatten();
+                    let Some(held) = held else {
+                        recording.push(Call::PolyRead {
+                            entry,
+                            status: abi::POLY_STALE,
+                            value: Vec::new(),
+                        });
+                        recording.warn(format!(
+                            "PolyDb entry {entry} was read but has never been written, so it \
+                             holds no value and the sequencer fails the sequence. \
+                             `initial_poly` gives it one"
+                        ));
+                        return ControlFlow::Break(HostFunctionBreak::Trap);
+                    };
+
+                    // `dispatchPolyRead`: a pointer or a value with no type is refused, and
+                    // only the value's own bytes are written.
+                    let value = match poly_value(&held.value) {
+                        Ok(value) => value.to_vec(),
+                        Err(_) => {
+                            recording.push(Call::PolyRead {
+                                entry,
+                                status: held.status,
+                                value: Vec::new(),
+                            });
+                            recording.warn(format!(
+                                "PolyDb entry {entry} holds no value the sequencer will pass \
+                                 a guest, so it fails the sequence"
+                            ));
+                            return ControlFlow::Break(HostFunctionBreak::Trap);
+                        }
+                    };
+                    drop(recording);
+                    if let Err(brk) = store_value(state, time_ptr, time_len, &held.time) {
+                        shared.borrow_mut().warn(format!(
+                            "the supplied time for PolyDb entry {entry} does not fit the \
+                             {time_len}-byte buffer the sequence provided"
+                        ));
+                        return ControlFlow::Break(brk);
+                    }
+                    if let Err(brk) = store(state, value_ptr, &value) {
+                        return ControlFlow::Break(brk);
+                    }
+                    shared.borrow_mut().push(Call::PolyRead {
+                        entry,
+                        status: held.status,
+                        value,
+                    });
+                    ControlFlow::Continue(Some(Value::I32(held.status)))
+                }
+            ),
+            host_function!(
+                shared,
+                "poly_write",
+                |shared: &Ctx, state: &mut Engine, params: &[Value]| {
+                    let entry = i64_at(params, 0);
+                    let status = i32_at(params, 1);
+                    let time_ptr = i32_at(params, 2);
+                    let time_len = i32_at(params, 3);
+                    let value_ptr = i32_at(params, 4);
+                    let value_len = i32_at(params, 5);
+
+                    let mut recording = shared.borrow_mut();
+                    // `wasmPolyWrite`'s checks, in its order.
+                    let known = shared.ask(|script| script.is_poly_entry(entry)).flatten();
+                    if let Some(message) = bad_time_len(time_len, "poly_write")
+                        .or_else(|| poly_write_too_large(value_len))
+                        .or_else(|| bad_poly_entry(entry, known, "poly_write"))
+                        .or_else(|| bad_measurement_status(status))
+                    {
+                        recording.push(Call::PolyWrite {
+                            entry,
+                            status,
+                            time: Vec::new(),
+                            value: Vec::new(),
+                        });
+                        recording.warn(message);
+                        return ControlFlow::Break(HostFunctionBreak::Trap);
+                    }
+
+                    let (time, raw) = match (
+                        load(state, time_ptr, time_len),
+                        load(state, value_ptr, value_len),
+                    ) {
+                        (Ok(time), Ok(raw)) => (time, raw),
+                        (Err(brk), _) | (_, Err(brk)) => return ControlFlow::Break(brk),
+                    };
+
+                    // `dispatchPolyWrite`: the bytes must deserialize as an `Fw::Time` and a
+                    // whole `Fw::PolyType` that is not a pointer.
+                    let value = match poly_value(&raw) {
+                        Ok(value) => value.to_vec(),
+                        Err(message) => {
+                            recording.push(Call::PolyWrite {
+                                entry,
+                                status,
+                                time,
+                                value: raw,
+                            });
+                            recording.warn(message);
+                            return ControlFlow::Break(HostFunctionBreak::Trap);
+                        }
+                    };
+                    if let Some(message) = bad_poly_time(&time) {
+                        recording.push(Call::PolyWrite {
+                            entry,
+                            status,
+                            time,
+                            value,
+                        });
+                        recording.warn(message);
+                        return ControlFlow::Break(HostFunctionBreak::Trap);
+                    }
+
+                    recording.push(Call::PolyWrite {
+                        entry,
+                        status,
+                        time: time.clone(),
+                        value: value.clone(),
+                    });
+                    shared.ask(|script| script.poly_write(entry, status, &time, &value));
+                    ControlFlow::Continue(None)
                 }
             ),
         ],

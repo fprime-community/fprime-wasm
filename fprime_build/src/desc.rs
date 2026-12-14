@@ -96,6 +96,38 @@ pub fn responses(dict: &Dictionary) -> Option<(Qualifier, TokenStream)> {
     Some((vec!["Response".to_string()], quote! { #(#constants)* }))
 }
 
+/// `fprime_core::desc::PolyEntry` for the dictionary's PolyDb entry enum, so a test names an
+/// entry as the sequence does. `None` for a dictionary from an F Prime without one.
+pub fn poly_entries(dict: &Dictionary) -> Option<(Qualifier, TokenStream)> {
+    let Some(TypeDefinition::Enum(entry)) = dict.type_definitions.get(crate::util::POLYDB_ENTRY)
+    else {
+        return None;
+    };
+
+    let ty = fprime_dictionary::naming::definition_path(&entry.qualified_name);
+    let arms = entry.enumerated_constants.iter().map(|constant| {
+        let name = str_to_ident(&constant.name);
+        let path = Literal::string(&constant.name);
+        quote! { #ty::#name => #path, }
+    });
+
+    let def = quote! {
+        impl fprime_core::desc::PolyEntry for #ty {
+            fn id(self) -> i64 {
+                self as i64
+            }
+
+            fn path(self) -> &'static str {
+                match self {
+                    #(#arms)*
+                }
+            }
+        }
+    };
+
+    Some((vec![], def))
+}
+
 /// The wire type of a dictionary point: the `Serializable` a descriptor is generic over,
 /// which is what writes the point's bytes and states their size.
 ///

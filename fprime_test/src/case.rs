@@ -61,6 +61,20 @@ fn coherent(test: &Test) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The values of the dictionary's `PolyDbEntry` constants, if it has the enum.
+fn poly_entries(dictionary: &fprime_dictionary::Dictionary) -> Option<Vec<i64>> {
+    match dictionary.type_definitions.get(crate::abi::POLYDB_ENTRY)? {
+        fprime_dictionary::TypeDefinition::Enum(entries) => Some(
+            entries
+                .enumerated_constants
+                .iter()
+                .map(|constant| constant.value)
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
 /// Build the plan, run the sequence, and fail the test if they disagree.
 #[track_caller]
 pub fn run(case: Case, body: impl FnOnce(Test)) {
@@ -100,6 +114,10 @@ pub fn run(case: Case, body: impl FnOnce(Test)) {
         limits
     };
 
+    // Read before the run: the PolyDb entries the sequencer accepts are the dictionary's.
+    let dictionary = fprime_dictionary::try_parse(Path::new(case.dictionary)).ok();
+    test.plan.borrow_mut().poly_entries = dictionary.as_ref().and_then(poly_entries);
+
     // The plan *is* the host for this run. Coerced to `dyn Script` here; the concrete handle
     // stays in `test`, which is how the walk below reads back what the plan observed.
     let script: Rc<RefCell<dyn Script>> = test.plan.clone();
@@ -108,8 +126,6 @@ pub fn run(case: Case, body: impl FnOnce(Test)) {
         Ok(report) => report,
         Err(err) => panic!("{}", report::could_not_run(case.sequence, &err)),
     };
-
-    let dictionary = fprime_dictionary::try_parse(Path::new(case.dictionary)).ok();
 
     let plan = test.plan.borrow();
     let walk = plan::walk(&plan.steps, &plan.forbidden, &report.recording.calls);

@@ -440,6 +440,65 @@
       "annotation": "Severity of an event filter"
     },
     {
+      "kind": "enum",
+      "qualifiedName": "Svc.PolyDbCfg.PolyDbEntry",
+      "representationType": {
+        "name": "U32",
+        "kind": "integer",
+        "size": 32,
+        "signed": false
+      },
+      "enumeratedConstants": [
+        {
+          "name": "POLYDB_ENTRY_00",
+          "value": 0,
+          "annotation": "Entry 0"
+        },
+        {
+          "name": "POLYDB_ENTRY_01",
+          "value": 1,
+          "annotation": "Entry 1"
+        },
+        {
+          "name": "POLYDB_ENTRY_03",
+          "value": 2,
+          "annotation": "Entry 2"
+        },
+        {
+          "name": "POLYDB_ENTRY_04",
+          "value": 3,
+          "annotation": "Entry 4"
+        },
+        {
+          "name": "POLYDB_ENTRY_05",
+          "value": 4,
+          "annotation": "Entry 5"
+        },
+        {
+          "name": "POLYDB_ENTRY_06",
+          "value": 5,
+          "annotation": "Entry 6"
+        },
+        {
+          "name": "POLYDB_ENTRY_07",
+          "value": 6,
+          "annotation": "Entry 7"
+        },
+        {
+          "name": "POLYDB_ENTRY_08",
+          "value": 7,
+          "annotation": "Entry 8"
+        },
+        {
+          "name": "POLYDB_ENTRY_09",
+          "value": 8,
+          "annotation": "Entry 9"
+        }
+      ],
+      "default": "Svc.PolyDbCfg.PolyDbEntry.POLYDB_ENTRY_00",
+      "annotation": "Define a set of PolyDb entries on a project-specific\nbasis."
+    },
+    {
       "kind": "alias",
       "qualifiedName": "Ref.AliasedU32",
       "type": {

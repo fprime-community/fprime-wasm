@@ -68,6 +68,22 @@ pub enum Call {
         received: u32,
         status: i32,
     },
+    PolyRead {
+        entry: i64,
+        /// The `PolyDbMeasurementStatus` the guest was given.
+        status: i32,
+        /// The serialized value written to the guest, type tag first; empty if none was.
+        value: Vec<u8>,
+    },
+    PolyWrite {
+        entry: i64,
+        /// The `PolyDbMeasurementStatus` the guest stored.
+        status: i32,
+        /// The serialized `Fw::Time` the guest stamped it with.
+        time: Vec<u8>,
+        /// The serialized value, type tag first, exactly as the guest passed it.
+        value: Vec<u8>,
+    },
 }
 
 /// How much an issue matters.

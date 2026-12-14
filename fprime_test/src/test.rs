@@ -1,10 +1,10 @@
 //! Public facing `#[fprime_test]` API
 
 use crate::interpreter::{Limits, Outcome};
-use crate::plan::{Context, Expected, Supplied};
-use crate::step::{Effect, IntoCommand, Matcher, SerialRecvMatch, SerialSendMatch};
-use crate::step::{SleepMatch, Step, Where};
-use fprime_core::desc::{Chan, IntoWire, Prm, Response};
+use crate::plan::{Context, Expected, Point, Supplied};
+use crate::step::{Effect, IntoCommand, Matcher, PolyHeld, PolyValue, PolyWriteMatch};
+use crate::step::{SerialRecvMatch, SerialSendMatch, SleepMatch, Step, Where};
+use fprime_core::desc::{Chan, IntoWire, PolyEntry, Prm, Response};
 use fprime_core::{BoolEncoding, Serializable};
 use std::cell::RefCell;
 use std::fmt::Debug;
@@ -68,7 +68,7 @@ impl Test {
                 path: chan.path,
                 shown,
                 reads: 0,
-                is_parameter: false,
+                point: Point::Telemetry,
             },
         );
         self
@@ -98,7 +98,7 @@ impl Test {
                 path: chan.path,
                 shown,
                 reads: 0,
-                is_parameter: false,
+                point: Point::Telemetry,
             },
         );
         self
@@ -124,7 +124,7 @@ impl Test {
                 path: prm.path,
                 shown,
                 reads: 0,
-                is_parameter: true,
+                point: Point::Parameter,
             },
         );
         self
@@ -153,7 +153,7 @@ impl Test {
                 path: prm.path,
                 shown,
                 reads: 0,
-                is_parameter: true,
+                point: Point::Parameter,
             },
         );
         self
@@ -169,6 +169,100 @@ impl Test {
         self.plan
             .borrow_mut()
             .queue_serial(port, wire(value, self.wire));
+        self
+    }
+
+    /// This PolyDb entry holds `value`, a good measurement taken at 0 s.
+    ///
+    /// ```ignore
+    /// t.initial_poly(POLYDB_ENTRY_00, 21.5f32);
+    /// t.initial_poly(POLYDB_ENTRY_01, true);
+    /// ```
+    ///
+    /// An entry the test says nothing about has never been written, and a sequence that reads
+    /// it fails, as it would on board.
+    pub fn initial_poly<E: PolyEntry, V: PolyValue>(&self, entry: E, value: V) -> &Self {
+        self.give_poly(
+            entry,
+            value,
+            crate::abi::POLY_OK,
+            &[0; crate::abi::TIME_SERIALIZED_SIZE as usize],
+        )
+    }
+
+    /// The same, taken at `seconds` and `useconds`.
+    ///
+    /// ```ignore
+    /// t.initial_poly_at(POLYDB_ENTRY_00, 21.5f32, 5, 250_000); // measured at 5.25 s
+    /// ```
+    pub fn initial_poly_at<E: PolyEntry, V: PolyValue>(
+        &self,
+        entry: E,
+        value: V,
+        seconds: u32,
+        useconds: u32,
+    ) -> &Self {
+        let us = u64::from(seconds) * 1_000_000 + u64::from(useconds);
+        let time = crate::interpreter::host::script::serialize_time(us);
+        self.give_poly(entry, value, crate::abi::POLY_OK, &time)
+    }
+
+    /// This PolyDb entry holds `value`, but its measurement is stale: a sequence that reads it
+    /// fails.
+    ///
+    /// ```ignore
+    /// t.initial_poly_stale(POLYDB_ENTRY_00, 21.5f32);
+    /// ```
+    pub fn initial_poly_stale<E: PolyEntry, V: PolyValue>(&self, entry: E, value: V) -> &Self {
+        self.give_poly(
+            entry,
+            value,
+            crate::abi::POLY_STALE,
+            &[0; crate::abi::TIME_SERIALIZED_SIZE as usize],
+        )
+    }
+
+    /// This PolyDb entry holds `value`, but the measurement failed: a sequence that reads it
+    /// fails.
+    ///
+    /// ```ignore
+    /// t.initial_poly_failed(POLYDB_ENTRY_00, 21.5f32);
+    /// ```
+    pub fn initial_poly_failed<E: PolyEntry, V: PolyValue>(&self, entry: E, value: V) -> &Self {
+        self.give_poly(
+            entry,
+            value,
+            crate::abi::POLY_FAILURE,
+            &[0; crate::abi::TIME_SERIALIZED_SIZE as usize],
+        )
+    }
+
+    fn give_poly<E: PolyEntry, V: PolyValue>(
+        &self,
+        entry: E,
+        value: V,
+        status: i32,
+        time: &[u8],
+    ) -> &Self {
+        let shown = match status {
+            crate::abi::POLY_STALE => format!("{value:?} (stale)"),
+            crate::abi::POLY_FAILURE => format!("{value:?} (failed)"),
+            _ => shown(&value),
+        };
+        self.plan.borrow_mut().give_poly(
+            entry.id(),
+            PolyHeld {
+                status,
+                time: time.to_vec(),
+                value: value.poly_bytes(self.wire),
+            },
+            Supplied {
+                path: entry.path(),
+                shown,
+                reads: 0,
+                point: Point::Poly,
+            },
+        );
         self
     }
 
@@ -399,6 +493,52 @@ impl Test {
             id: prm.id,
             path: prm.path,
         })
+    }
+
+    /// The next read of this PolyDb entry, whatever it holds.
+    ///
+    /// ```ignore
+    /// t.expect_poly_read(POLYDB_ENTRY_00);
+    /// ```
+    #[track_caller]
+    pub fn expect_poly_read<E: PolyEntry>(&self, entry: E) -> Pending<'_> {
+        self.add_step(Matcher::PolyRead {
+            entry: entry.id(),
+            path: entry.path(),
+        })
+    }
+
+    /// A read of this PolyDb entry that must never happen.
+    ///
+    /// ```ignore
+    /// t.never_poly_read(POLYDB_ENTRY_00);
+    /// ```
+    #[track_caller]
+    pub fn never_poly_read<E: PolyEntry>(&self, entry: E) -> &Self {
+        self.add_forbidden(Matcher::PolyRead {
+            entry: entry.id(),
+            path: entry.path(),
+        })
+    }
+
+    /// The next write of a PolyDb entry.
+    ///
+    /// ```ignore
+    /// t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(43.0f32));
+    /// ```
+    #[track_caller]
+    pub fn expect_poly_write(&self, step: PolyWriteMatch) -> Pending<'_> {
+        self.add_step(step.into_matcher(self.wire))
+    }
+
+    /// A write of a PolyDb entry that must never happen.
+    ///
+    /// ```ignore
+    /// t.never_poly_write(poly_write(POLYDB_ENTRY_01));
+    /// ```
+    #[track_caller]
+    pub fn never_poly_write(&self, step: PolyWriteMatch) -> &Self {
+        self.add_forbidden(step.into_matcher(self.wire))
     }
 
     /// The next send on a serial output port.
@@ -656,6 +796,25 @@ impl<'a> Pending<'a> {
     pub fn queues_serial<S: Serializable>(self, port: i32, value: S) -> Self {
         let message = wire(value, self.test.wire);
         self.with(|step| step.effects.push(Effect::QueueSerial { port, message }))
+    }
+
+    /// When this step fires, this PolyDb entry starts holding `value`, a good measurement.
+    ///
+    /// ```ignore
+    /// t.expect_command(Ref.power.PWR_ON()).sets_poly(POLYDB_ENTRY_00, 28.0f32);
+    /// ```
+    pub fn sets_poly<E: PolyEntry, V: PolyValue>(self, entry: E, value: V) -> Self {
+        let held = PolyHeld {
+            status: crate::abi::POLY_OK,
+            time: vec![0; crate::abi::TIME_SERIALIZED_SIZE as usize],
+            value: value.poly_bytes(self.test.wire),
+        };
+        self.with(|step| {
+            step.effects.push(Effect::SetPoly {
+                entry: entry.id(),
+                held,
+            })
+        })
     }
 
     /// Why this step is here, carried into the failure message if it is the one that fails.

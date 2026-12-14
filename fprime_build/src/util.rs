@@ -64,6 +64,7 @@ pub(crate) fn global_helpers(dictionary: &Dictionary) -> TokenStream {
     let wire = wire_format(dictionary);
     let now = time_now();
     let cmp = time_cmp();
+    let poly = poly(dictionary);
 
     quote! {
         #[allow(unused_imports)]
@@ -77,13 +78,14 @@ pub(crate) fn global_helpers(dictionary: &Dictionary) -> TokenStream {
 
         #now
         #cmp
+
+        #poly
     }
 }
 
 fn global_memory(dictionary: &Dictionary) -> TokenStream {
     // Compute the upper bound scratch space needed
-    // Scratch memory is used for telemetry, commands and parameters
-    // TODO(tumbar) Add parameters
+    // Scratch memory is used for telemetry, commands, parameters and PolyDb values
     let max_size = dictionary
         .commands
         .iter()
@@ -94,6 +96,13 @@ fn global_memory(dictionary: &Dictionary) -> TokenStream {
                 .iter()
                 .map(|tlm| type_name_size(&dictionary, &tlm.type_name)),
         )
+        .chain(
+            dictionary
+                .parameters
+                .iter()
+                .map(|prm| type_name_size(&dictionary, &prm.type_name)),
+        )
+        .chain(has_polydb(dictionary).then_some(POLY_VALUE_MAX_SIZE))
         .max()
         .unwrap_or(0);
 
@@ -175,6 +184,80 @@ fn time_cmp() -> TokenStream {
                 self.useconds.partial_cmp(&other.useconds)
             }
         }
+    }
+}
+
+/// The dictionary's PolyDb entry enum. F Prime only exports it from a release that has one.
+pub(crate) const POLYDB_ENTRY: &str = "Svc.PolyDbCfg.PolyDbEntry";
+
+/// `fprime_core::poly::VALUE_MAX_SIZE`, which `__SCRATCH` must hold when there is a PolyDb.
+const POLY_VALUE_MAX_SIZE: usize = 12;
+
+fn has_polydb(dictionary: &Dictionary) -> bool {
+    dictionary.type_definitions.contains_key(POLYDB_ENTRY)
+}
+
+/// `PolyDbValue`: `read_poly`, `write_poly` and `write_poly_time` on every number and `bool`,
+/// if the dictionary has a PolyDb.
+fn poly(dictionary: &Dictionary) -> TokenStream {
+    if !has_polydb(dictionary) {
+        return TokenStream::default();
+    }
+
+    quote! {
+        /// The time and value buffers a PolyDb call passes the host.
+        #[doc(hidden)]
+        #[inline(always)]
+        fn __poly_buffers() -> (&'static mut [u8], &'static mut [u8; fprime_core::poly::VALUE_MAX_SIZE]) {
+            const { assert!(fprime_core::poly::VALUE_MAX_SIZE <= crate::__SCRATCH_SIZE) };
+
+            unsafe {
+                (
+                    core::slice::from_raw_parts_mut((&raw mut crate::__TIME) as *mut u8, crate::__TIME_SIZE),
+                    &mut *((&raw mut crate::__SCRATCH) as *mut [u8; fprime_core::poly::VALUE_MAX_SIZE]),
+                )
+            }
+        }
+
+        /// A number or `bool` that can be read from and written to the PolyDb.
+        ///
+        /// ```ignore
+        /// use crate::Dict::Svc::PolyDbCfg::PolyDbEntry::*;
+        ///
+        /// let (speed, when) = f32::read_poly(POLYDB_ENTRY_00);
+        /// (speed * 2.0).write_poly(POLYDB_ENTRY_01);
+        /// ```
+        pub trait PolyDbValue: fprime_core::poly::PolyType {
+            /// Read entry `id` and the time it was last written. The sequence fails if the
+            /// entry is stale, has never been written, or holds a different type.
+            fn read_poly(id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry) -> (Self, crate::Dict::Fw::TimeValue) {
+                use fprime_core::Serializable;
+
+                let (__time, __value) = crate::__poly_buffers();
+                let value = fprime_core::poly::read(id as i64, __time, __value, crate::Wire);
+                (value, crate::Dict::Fw::TimeValue::deserialize(__time, crate::Wire))
+            }
+
+            /// Write this value to entry `id`, stamped with the current time.
+            fn write_poly(&self, id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry) {
+                let (__time, __value) = crate::__poly_buffers();
+
+                // The host's clock, passed back as it came: no `TimeValue` in between
+                unsafe { fprime_core::time::time_read(__time) };
+                fprime_core::poly::write(self, id as i64, __time, __value, crate::Wire);
+            }
+
+            /// Write this value to entry `id`, stamped with `time`.
+            fn write_poly_time(&self, id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry, time: crate::Dict::Fw::TimeValue) {
+                use fprime_core::Serializable;
+
+                let (__time, __value) = crate::__poly_buffers();
+                time.serialize_to(__time, &mut 0, crate::Wire);
+                fprime_core::poly::write(self, id as i64, __time, __value, crate::Wire);
+            }
+        }
+
+        impl<T: fprime_core::poly::PolyType> PolyDbValue for T {}
     }
 }
 

@@ -274,3 +274,83 @@ fn declining_script_matches_no_script() {
         plain.recording.calls
     );
 }
+
+/// Invokes `poly_abuse` with `case` as its argument byte, against a PolyDb that knows the
+/// dictionary's nine entries and holds nothing.
+fn poly_abuse(case: u8) -> Report {
+    struct Abuse(u8);
+
+    impl Script for Abuse {
+        fn args(&mut self) -> Option<Vec<u8>> {
+            Some(vec![self.0])
+        }
+
+        fn is_poly_entry(&mut self, entry: i64) -> Option<bool> {
+            Some((0..9).contains(&entry))
+        }
+    }
+
+    interpreter::run(
+        fixture::module("poly_abuse"),
+        &Limits::default(),
+        Some(Rc::new(RefCell::new(Abuse(case)))),
+    )
+    .unwrap_or_else(|err| panic!("`poly_abuse` should have run: {err:#}"))
+}
+
+/// Every argument `WasmSequencerHost.cpp` and `dispatchPolyWrite` refuse traps the guest, and
+/// says why — without the warning it would read as the sequence faulting.
+#[test]
+fn polydb_arguments_the_sequencer_refuses_trap() {
+    let cases = [
+        (1, "time buffer"),
+        (2, "at least 12"),
+        (3, "not a Svc.PolyDbCfg.PolyDbEntry constant"),
+        (4, "not a Svc.PolyDbCfg.PolyDbEntry constant"),
+        (5, "time buffer"),
+        (6, "largest serialized PolyDb value"),
+        (7, "measurement status 3"),
+        (8, "which needs 8"),
+        (9, "1000000 microseconds"),
+    ];
+    for (case, why) in cases {
+        let report = poly_abuse(case);
+        assert_eq!(
+            report.outcome,
+            Outcome::Trapped("Host".to_string()),
+            "case {case}"
+        );
+        let warnings: Vec<&str> = report
+            .recording
+            .issues_of(Kind::Warning)
+            .map(|issue| issue.message.as_str())
+            .collect();
+        assert!(
+            warnings.iter().any(|warning| warning.contains(why)),
+            "case {case}: expected a warning containing {why:?}, got {warnings:?}"
+        );
+    }
+}
+
+/// A write is recorded as the guest passed it: the value cut to the bytes its tag sizes, the
+/// status it chose, and the time.
+#[test]
+fn polydb_write_records_the_value_its_tag_sizes() {
+    let report = poly_abuse(10);
+    assert!(report.outcome.is_nominal(), "{:?}", report.outcome);
+    let write = report
+        .recording
+        .calls
+        .iter()
+        .find(|call| matches!(call, Call::PolyWrite { .. }))
+        .expect("a write was recorded");
+    assert_eq!(
+        write,
+        &Call::PolyWrite {
+            entry: 8,
+            status: 2,
+            time: vec![0; 11],
+            value: vec![0, 0, 0, 5, 1, 2, 3, 4],
+        }
+    );
+}

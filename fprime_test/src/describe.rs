@@ -98,7 +98,52 @@ pub fn describe_call(call: &interpreter::Call, dictionary: Option<&Dictionary>) 
                 "non-blocking"
             }
         ),
+        Call::PolyRead {
+            entry,
+            status,
+            value,
+        } => format!(
+            "poly_read({entry}{}) -> status {status}{}",
+            named(poly_entry_name(dictionary, *entry)),
+            poly_value(value)
+        ),
+        Call::PolyWrite {
+            entry,
+            status,
+            time,
+            value,
+        } => format!(
+            "poly_write({entry}{}, status {status}{}, time [{}])",
+            named(poly_entry_name(dictionary, *entry)),
+            poly_value(value),
+            hex(time)
+        ),
     }
+}
+
+/// A serialized PolyDb value, as `, U32 [00 00 00 05 12 34 56 78]`; nothing when there is
+/// none.
+fn poly_value(value: &[u8]) -> String {
+    let Some(tag) = value.get(..abi::POLY_TAG_BYTES) else {
+        return String::new();
+    };
+    let tag = i32::from_be_bytes(tag.try_into().expect("sliced to the tag's width"));
+    let name = abi::poly_type(tag).map(|(name, _)| name).unwrap_or("?");
+    format!(", {name} [{}]", hex(value))
+}
+
+/// The `PolyDbEntry` constant an id names.
+pub fn poly_entry_name(dictionary: Option<&Dictionary>, entry: i64) -> Option<String> {
+    let Some(fprime_dictionary::TypeDefinition::Enum(entries)) =
+        dictionary?.type_definitions.get(abi::POLYDB_ENTRY)
+    else {
+        return None;
+    };
+    entries
+        .enumerated_constants
+        .iter()
+        .find(|constant| constant.value == entry)
+        .map(|constant| constant.name.clone())
 }
 
 fn named(name: Option<String>) -> String {

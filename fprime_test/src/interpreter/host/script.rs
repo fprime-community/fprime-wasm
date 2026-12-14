@@ -56,6 +56,26 @@ pub trait Script {
         let _ = (port, data);
     }
 
+    /// What a PolyDb entry holds, asked once per read: its status, its time and its serialized
+    /// value, type tag first. `None` is an entry never written: `STALE`, with no value.
+    fn poly_read(&mut self, entry: i64) -> Option<PolyEntry> {
+        let _ = entry;
+        None
+    }
+
+    /// Whether `entry` is one of the dictionary's `PolyDbEntry` constants; `None` when the
+    /// script has no dictionary, and only the id's range is checked.
+    fn is_poly_entry(&mut self, entry: i64) -> Option<bool> {
+        let _ = entry;
+        None
+    }
+
+    /// The guest wrote a PolyDb entry. `time` and `value` are as serialized. Observation only:
+    /// the host cannot refuse a write.
+    fn poly_write(&mut self, entry: i64, status: i32, time: &[u8], value: &[u8]) {
+        let _ = (entry, status, time, value);
+    }
+
     /// The sequence's invocation arguments; `None` means it was invoked with none.
     fn args(&mut self) -> Option<Vec<u8>> {
         None
@@ -81,6 +101,17 @@ pub trait Script {
     }
 }
 
+/// One PolyDb entry as a script supplies it to `poly_read`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolyEntry {
+    /// `PolyDbMeasurementStatus`, returned to the guest.
+    pub status: i32,
+    /// A serialized `Fw::Time`, zero-padded to the guest's buffer.
+    pub time: Vec<u8>,
+    /// A serialized `Fw::PolyType`, type tag first. Only its own bytes reach the guest.
+    pub value: Vec<u8>,
+}
+
 /// A script, shared between the host closures and whoever installed it.
 pub type Shared = Rc<RefCell<dyn Script>>;
 
@@ -92,7 +123,7 @@ pub fn shared<S: Script + 'static>(script: S) -> Shared {
 /// `Fw::TimeValue`, big-endian: `timeBase: u16`, `timeContext: u8`, `seconds: u32`,
 /// `useconds: u32`. `timeBase` stays constant — `PartialOrd for TimeValue` panics the guest
 /// if two readings differ.
-pub(super) fn serialize_time(us: u64) -> [u8; crate::abi::TIME_SERIALIZED_SIZE as usize] {
+pub(crate) fn serialize_time(us: u64) -> [u8; crate::abi::TIME_SERIALIZED_SIZE as usize] {
     let seconds = (us / 1_000_000) as u32;
     let useconds = (us % 1_000_000) as u32;
 

@@ -1,5 +1,5 @@
 //! Builders for the things a sequence test can check: a command, an event, a sleep, a
-//! telemetry or parameter read, a serial send or receive.
+//! telemetry or parameter read, a serial send or receive, a PolyDb read or write.
 //!
 //! ```ignore
 //! t.expect_command(Ref.power.PWR_OFF());
@@ -12,7 +12,7 @@
 
 use crate::interpreter::Call;
 use fprime_core::BoolEncoding;
-use fprime_core::desc::{Cmd, CmdDesc, Response};
+use fprime_core::desc::{Cmd, CmdDesc, PolyEntry, Response};
 use std::panic::Location;
 
 /// Where in the test file a step was written, for the failure message.
@@ -103,6 +103,18 @@ pub enum Matcher {
     },
     ArgsRead,
     TimeRead,
+    PolyRead {
+        entry: i64,
+        path: &'static str,
+    },
+    PolyWrite {
+        entry: i64,
+        path: &'static str,
+        /// The serialized value, type tag first, when the test says what was written.
+        value: Option<Vec<u8>>,
+        /// The serialized `Fw::Time`, when the test says what it was stamped with.
+        time: Option<Vec<u8>>,
+    },
 }
 
 impl Matcher {
@@ -177,6 +189,23 @@ impl Matcher {
             (Matcher::ArgsRead, Call::Args { .. }) => true,
             (Matcher::TimeRead, Call::Time { .. }) => true,
 
+            (Matcher::PolyRead { entry, .. }, Call::PolyRead { entry: seen, .. }) => entry == seen,
+            (
+                Matcher::PolyWrite {
+                    entry, value, time, ..
+                },
+                Call::PolyWrite {
+                    entry: seen,
+                    value: seen_value,
+                    time: seen_time,
+                    ..
+                },
+            ) => {
+                entry == seen
+                    && value.as_ref().is_none_or(|bytes| bytes == seen_value)
+                    && time.as_ref().is_none_or(|bytes| bytes == seen_time)
+            }
+
             _ => false,
         }
     }
@@ -244,6 +273,23 @@ impl Matcher {
             }
             Matcher::ArgsRead => "the sequence reading its arguments".to_string(),
             Matcher::TimeRead => "the sequence reading the clock".to_string(),
+            Matcher::PolyRead { entry, path } => format!("read of PolyDb {path} ({entry})"),
+            Matcher::PolyWrite {
+                entry,
+                path,
+                value,
+                time,
+            } => {
+                let value = value
+                    .as_ref()
+                    .map(|bytes| format!(" of [{}]", hex(bytes)))
+                    .unwrap_or_default();
+                let time = time
+                    .as_ref()
+                    .map(|bytes| format!(" at [{}]", hex(bytes)))
+                    .unwrap_or_default();
+                format!("write of PolyDb {path} ({entry}){value}{time}")
+            }
         }
     }
 }
@@ -254,6 +300,109 @@ fn hex(bytes: &[u8]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// A PolyDb value: what the entry holds, tagged with its `FprimePolyType`.
+///
+/// ```ignore
+/// t.initial_poly(POLYDB_ENTRY_00, 21.5f32);
+/// t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(43.0f32));
+/// ```
+pub trait PolyValue: Copy + std::fmt::Debug {
+    #[doc(hidden)]
+    fn poly_bytes(self, format: BoolEncoding) -> Vec<u8>;
+}
+
+macro_rules! poly_value {
+    ($($ty:ty = $tag:literal),* $(,)?) => {
+        $(impl PolyValue for $ty {
+            fn poly_bytes(self, _: BoolEncoding) -> Vec<u8> {
+                let mut bytes = ($tag as i32).to_be_bytes().to_vec();
+                bytes.extend_from_slice(&self.to_be_bytes());
+                bytes
+            }
+        })*
+    };
+}
+
+poly_value!(
+    u8 = 1,
+    i8 = 2,
+    u16 = 3,
+    i16 = 4,
+    u32 = 5,
+    i32 = 6,
+    u64 = 7,
+    i64 = 8,
+    f32 = 9,
+    f64 = 10
+);
+
+impl PolyValue for bool {
+    fn poly_bytes(self, format: BoolEncoding) -> Vec<u8> {
+        let mut bytes = 11i32.to_be_bytes().to_vec();
+        bytes.push(match self {
+            true => format.true_value,
+            false => format.false_value,
+        });
+        bytes
+    }
+}
+
+/// The guest writing a PolyDb entry.
+///
+/// ```ignore
+/// t.expect_poly_write(poly_write(POLYDB_ENTRY_01));                  // any value
+/// t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(43.0f32));      // this value
+/// t.expect_poly_write(poly_write(POLYDB_ENTRY_01).at(5, 250_000));   // stamped 5.25 s
+/// ```
+pub fn poly_write<E: PolyEntry>(entry: E) -> PolyWriteMatch {
+    PolyWriteMatch {
+        entry: entry.id(),
+        path: entry.path(),
+        value: None,
+        time: None,
+    }
+}
+
+pub struct PolyWriteMatch {
+    entry: i64,
+    path: &'static str,
+    /// Serialized once the test it is added to says how: a `bool` is the dictionary's byte.
+    value: Option<Box<dyn FnOnce(BoolEncoding) -> Vec<u8>>>,
+    time: Option<Vec<u8>>,
+}
+
+impl PolyWriteMatch {
+    /// Exactly this value, of exactly this type: `43.0f32` is not `43.0f64`.
+    pub fn of<V: PolyValue + 'static>(mut self, value: V) -> Self {
+        self.value = Some(Box::new(move |format| value.poly_bytes(format)));
+        self
+    }
+
+    /// Stamped with this time, in seconds and microseconds, on the clock a test's run reads.
+    pub fn at(mut self, seconds: u32, useconds: u32) -> Self {
+        let us = u64::from(seconds) * 1_000_000 + u64::from(useconds);
+        self.time = Some(crate::interpreter::host::script::serialize_time(us).to_vec());
+        self
+    }
+
+    /// Stamped with exactly this serialized time, base and context included.
+    pub fn at_time_bytes(mut self, time: &[u8]) -> Self {
+        self.time = Some(time.to_vec());
+        self
+    }
+}
+
+impl PolyWriteMatch {
+    pub(crate) fn into_matcher(self, format: BoolEncoding) -> Matcher {
+        Matcher::PolyWrite {
+            entry: self.entry,
+            path: self.path,
+            value: self.value.map(|value| value(format)),
+            time: self.time,
+        }
+    }
 }
 
 /// What the spacecraft does when a step fires.
@@ -272,6 +421,18 @@ pub(crate) enum Effect {
         port: i32,
         message: Vec<u8>,
     },
+    SetPoly {
+        entry: i64,
+        held: PolyHeld,
+    },
+}
+
+/// What a PolyDb entry holds, in the plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PolyHeld {
+    pub status: i32,
+    pub time: Vec<u8>,
+    pub value: Vec<u8>,
 }
 
 /// One listed step.
@@ -835,6 +996,122 @@ mod tests {
         assert!(!Matcher::TimeRead.matches(&args));
     }
 
+    /// A stand-in for the generated `PolyDbEntry`.
+    #[derive(Clone, Copy)]
+    struct Entry(i64);
+
+    impl PolyEntry for Entry {
+        fn id(self) -> i64 {
+            self.0
+        }
+        fn path(self) -> &'static str {
+            "POLYDB_ENTRY_01"
+        }
+    }
+
+    fn written(entry: i64, value: &[u8], time: &[u8]) -> Call {
+        Call::PolyWrite {
+            entry,
+            status: 0,
+            time: time.to_vec(),
+            value: value.to_vec(),
+        }
+    }
+
+    /// Each narrowing must be able to fail on its own, or a step that ignores it still passes.
+    #[test]
+    fn poly_write_matches_on_entry_value_and_time() {
+        let format = BoolEncoding::FPRIME_DEFAULT;
+        let at_five = crate::interpreter::host::script::serialize_time(5_000_000);
+        let call = written(1, &[0, 0, 0, 9, 0x3f, 0xc0, 0, 0], &at_five);
+
+        assert!(poly_write(Entry(1)).into_matcher(format).matches(&call));
+        assert!(!poly_write(Entry(2)).into_matcher(format).matches(&call));
+
+        assert!(
+            poly_write(Entry(1))
+                .of(1.5f32)
+                .into_matcher(format)
+                .matches(&call)
+        );
+        assert!(
+            !poly_write(Entry(1))
+                .of(2.5f32)
+                .into_matcher(format)
+                .matches(&call)
+        );
+        // The same number as another type is another value: the tag is part of it.
+        assert!(
+            !poly_write(Entry(1))
+                .of(1.5f64)
+                .into_matcher(format)
+                .matches(&call)
+        );
+
+        assert!(
+            poly_write(Entry(1))
+                .at(5, 0)
+                .into_matcher(format)
+                .matches(&call)
+        );
+        assert!(
+            !poly_write(Entry(1))
+                .at(5, 1)
+                .into_matcher(format)
+                .matches(&call)
+        );
+
+        // A read of the same entry is not a write.
+        let read = Call::PolyRead {
+            entry: 1,
+            status: 0,
+            value: vec![],
+        };
+        assert!(!poly_write(Entry(1)).into_matcher(format).matches(&read));
+        assert!(
+            Matcher::PolyRead {
+                entry: 1,
+                path: "e"
+            }
+            .matches(&read)
+        );
+        assert!(
+            !Matcher::PolyRead {
+                entry: 2,
+                path: "e"
+            }
+            .matches(&read)
+        );
+    }
+
+    /// Big-endian after a big-endian tag, as `Fw::PolyType::serializeTo` writes them.
+    #[test]
+    fn poly_values_serialize_as_fw_polytype() {
+        let format = BoolEncoding::FPRIME_DEFAULT;
+        assert_eq!(0x12u8.poly_bytes(format), [0, 0, 0, 1, 0x12]);
+        assert_eq!((-2i8).poly_bytes(format), [0, 0, 0, 2, 0xfe]);
+        assert_eq!(0x1234u16.poly_bytes(format), [0, 0, 0, 3, 0x12, 0x34]);
+        assert_eq!(
+            0x12345678u32.poly_bytes(format),
+            [0, 0, 0, 5, 0x12, 0x34, 0x56, 0x78]
+        );
+        assert_eq!(
+            0x0102030405060708u64.poly_bytes(format),
+            [0, 0, 0, 7, 1, 2, 3, 4, 5, 6, 7, 8]
+        );
+        assert_eq!(1.5f32.poly_bytes(format), [0, 0, 0, 9, 0x3f, 0xc0, 0, 0]);
+        assert_eq!(
+            (-1.5f64).poly_bytes(format),
+            [0, 0, 0, 10, 0xbf, 0xf8, 0, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(true.poly_bytes(format), [0, 0, 0, 11, 0xff]);
+        let custom = BoolEncoding {
+            true_value: 1,
+            false_value: 2,
+        };
+        assert_eq!(false.poly_bytes(custom), [0, 0, 0, 11, 2]);
+    }
+
     #[test]
     fn every_matcher_describes_itself() {
         let described = [
@@ -864,6 +1141,18 @@ mod tests {
                 .describe(),
             Matcher::ArgsRead.describe(),
             Matcher::TimeRead.describe(),
+            Matcher::PolyRead {
+                entry: 1,
+                path: "POLYDB_ENTRY_01",
+            }
+            .describe(),
+            Matcher::PolyWrite {
+                entry: 1,
+                path: "POLYDB_ENTRY_01",
+                value: Some(vec![0, 0, 0, 1, 7]),
+                time: None,
+            }
+            .describe(),
         ] {
             assert!(!text.is_empty());
         }
