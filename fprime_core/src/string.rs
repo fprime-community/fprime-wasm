@@ -59,8 +59,29 @@ impl<const N: usize, P: StringPrefixType> String<N, P> {
         }
     }
 
+    /// The string `args` formats to, cut to `N` bytes: the longest prefix that fits, ending
+    /// on a whole character. [`String::try_format`] reports a string that does not fit
+    /// instead of cutting it.
+    #[inline]
+    pub fn format(args: fmt::Arguments<'_>) -> Self {
+        let mut out = Self::new();
+        out.push_fmt(args);
+        out
+    }
+
+    /// Appends what `args` formats to, cut as [`String::format`] cuts it.
+    #[inline]
+    pub(crate) fn push_fmt(&mut self, args: fmt::Arguments<'_>) {
+        let mut writer = Truncating {
+            out: self,
+            cut: false,
+        };
+        // An error only means the string was cut.
+        let _ = fmt::Write::write_fmt(&mut writer, args);
+    }
+
     /// The string `args` formats to, or an error if it is longer than `N` bytes.
-    pub fn format(args: fmt::Arguments<'_>) -> Result<Self, fmt::Error> {
+    pub fn try_format(args: fmt::Arguments<'_>) -> Result<Self, fmt::Error> {
         let mut out = Self::new();
         fmt::Write::write_fmt(&mut out, args)?;
         Ok(out)
@@ -198,6 +219,43 @@ impl<const N: usize, P: StringPrefixType> fmt::Write for String<N, P> {
 
     fn write_char(&mut self, c: char) -> fmt::Result {
         self.push(c).map_err(|_| fmt::Error)
+    }
+}
+
+/// Writes into a `String` until something does not fit, keeps what of it does, and writes
+/// nothing after that.
+///
+/// Stopping matters: `core::fmt` writes a string in pieces, and a later, shorter piece could
+/// still fit after one that did not. Writing it would drop text from the middle, so the
+/// result would read as whole but say something else.
+struct Truncating<'a, const N: usize, P: StringPrefixType> {
+    out: &'a mut String<N, P>,
+    /// Set at the cut. The error returned there asks the formatting to stop, but a `Display`
+    /// that ignores it would carry on writing; this is what refuses the rest.
+    cut: bool,
+}
+
+impl<const N: usize, P: StringPrefixType> fmt::Write for Truncating<'_, N, P> {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        if self.cut {
+            return Err(fmt::Error);
+        }
+
+        let room = N - self.out.len();
+        if s.len() <= room {
+            // Cannot fail: it fits
+            let _ = self.out.push_str(s);
+            return Ok(());
+        }
+
+        let mut n = room;
+        while !s.is_char_boundary(n) {
+            n -= 1;
+        }
+        // Cannot fail: `n` bytes fit
+        let _ = self.out.push_str(&s[..n]);
+        self.cut = true;
+        Err(fmt::Error)
     }
 }
 
