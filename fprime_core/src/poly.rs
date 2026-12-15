@@ -46,15 +46,36 @@ poly_type!(
     bool = 11,
 );
 
-/// Read entry `id` into `time_buf` and `value_buf`, failing the sequence unless it holds a good
-/// measurement tagged `tag`. Shared by every [`read`], so each type adds only its deserialize.
-#[inline(never)]
-fn read_tagged(
+/// Why [`try_read`] could not read a PolyDb entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PolyReadError {
+    /// The measurement is stale
+    Stale,
+    /// The measurement failed
+    Failed,
+    /// The entry holds a different type than the one read
+    WrongType,
+}
+
+/// What [`read`] fails the sequence with.
+impl From<PolyReadError> for PanicCode {
+    fn from(error: PolyReadError) -> Self {
+        match error {
+            PolyReadError::Stale => PanicCode::PolyMeasurementStale,
+            PolyReadError::Failed => PanicCode::PolyMeasurementFailed,
+            PolyReadError::WrongType => PanicCode::TypeConversionFailed,
+        }
+    }
+}
+
+/// Read entry `id` into `time_buf` and `value_buf`, and check it holds a good measurement
+/// tagged `tag`.
+fn try_read_tagged(
     id: i64,
     tag: [u8; TAG_SIZE],
     time_buf: &mut [u8],
     value_buf: &mut [u8; VALUE_MAX_SIZE],
-) {
+) -> Result<(), PolyReadError> {
     let status = unsafe {
         abi::poly_read(
             id,
@@ -67,12 +88,28 @@ fn read_tagged(
 
     match status {
         STATUS_OK => {}
-        STATUS_STALE => panic(PanicCode::PolyMeasurementStale),
-        _ => panic(PanicCode::PolyMeasurementFailed),
+        STATUS_STALE => return Err(PolyReadError::Stale),
+        _ => return Err(PolyReadError::Failed),
     }
 
     if value_buf[..TAG_SIZE] != tag {
-        panic(PanicCode::TypeConversionFailed)
+        return Err(PolyReadError::WrongType);
+    }
+
+    Ok(())
+}
+
+/// [`try_read_tagged`], failing the sequence on any error. Shared by every [`read`], so each
+/// type adds only its deserialize.
+#[inline(never)]
+fn read_tagged(
+    id: i64,
+    tag: [u8; TAG_SIZE],
+    time_buf: &mut [u8],
+    value_buf: &mut [u8; VALUE_MAX_SIZE],
+) {
+    if let Err(error) = try_read_tagged(id, tag, time_buf, value_buf) {
+        panic(error.into())
     }
 }
 
@@ -89,6 +126,23 @@ pub fn read<T: PolyType>(
 
     let mut offset = TAG_SIZE;
     T::deserialize_from(value_buf, &mut offset, wire)
+}
+
+/// Read entry `id` as a `T`, as [`read`], but return why it could not be read rather than
+/// failing the sequence.
+///
+/// An entry that has never been written still fails the sequence: the sequencer ends it
+/// before `poly_read` returns.
+pub fn try_read<T: PolyType>(
+    id: i64,
+    time_buf: &mut [u8],
+    value_buf: &mut [u8; VALUE_MAX_SIZE],
+    wire: impl WireFormat,
+) -> Result<T, PolyReadError> {
+    try_read_tagged(id, T::TAG, time_buf, value_buf)?;
+
+    let mut offset = TAG_SIZE;
+    Ok(T::deserialize_from(value_buf, &mut offset, wire))
 }
 
 /// Tag the `len` value bytes already serialized after the tag in `value_buf` and write them to

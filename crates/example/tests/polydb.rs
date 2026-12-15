@@ -136,3 +136,56 @@ fn every_type_round_trips(t: Test) {
     t.expect_poly_write(poly_write(POLYDB_ENTRY_03).of(false));
     t.expect_exit(0);
 }
+
+/// `try_read_poly` hands a good value to the sequence like `read_poly` does.
+#[fprime_test(sequence = "poly_fallback")]
+fn a_good_value_is_used_when_tried(t: Test) {
+    t.initial_poly(POLYDB_ENTRY_00, 21.5f32);
+
+    t.expect_poly_read(POLYDB_ENTRY_00);
+    t.never_command(CdhCore.cmdDisp.CMD_NO_OP_STRING);
+    t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(43.0f32));
+    t.expect_ok();
+}
+
+/// A stale value is reported to the sequence, which carries on instead of failing.
+#[fprime_test(sequence = "poly_fallback")]
+fn a_stale_value_is_reported_when_tried(t: Test) {
+    t.initial_poly_stale(POLYDB_ENTRY_00, 21.5f32);
+
+    t.expect_poly_read(POLYDB_ENTRY_00);
+    t.expect_command(CdhCore.cmdDisp.CMD_NO_OP_STRING("speed is stale"));
+    t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(0.0f32));
+    t.expect_ok();
+}
+
+/// So is a failed one.
+#[fprime_test(sequence = "poly_fallback")]
+fn a_failed_value_is_reported_when_tried(t: Test) {
+    t.initial_poly_failed(POLYDB_ENTRY_00, 21.5f32);
+
+    t.expect_poly_read(POLYDB_ENTRY_00);
+    t.expect_command(CdhCore.cmdDisp.CMD_NO_OP_STRING("speed failed"));
+    t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(0.0f32));
+    t.expect_ok();
+}
+
+/// So is a value of another type.
+#[fprime_test(sequence = "poly_fallback")]
+fn the_wrong_type_is_reported_when_tried(t: Test) {
+    t.initial_poly(POLYDB_ENTRY_00, 21.5f64);
+
+    t.expect_poly_read(POLYDB_ENTRY_00);
+    t.expect_command(CdhCore.cmdDisp.CMD_NO_OP_STRING("speed is not an F32"));
+    t.expect_poly_write(poly_write(POLYDB_ENTRY_01).of(0.0f32));
+    t.expect_ok();
+}
+
+/// An entry nobody wrote still ends the sequence: the sequencer does that before the read
+/// returns, so there is nothing for the sequence to handle.
+#[fprime_test(sequence = "poly_fallback")]
+fn an_entry_never_written_fails_even_when_tried(t: Test) {
+    t.expect_poly_read(POLYDB_ENTRY_00);
+    t.never_poly_write(poly_write(POLYDB_ENTRY_01));
+    t.expect_outcome(Outcome::Trapped("Host".into()));
+}

@@ -238,6 +238,28 @@ fn poly(dictionary: &Dictionary) -> TokenStream {
                 (value, crate::Dict::Fw::TimeValue::deserialize(__time, crate::Wire))
             }
 
+            /// Read entry `id` and the time it was last written, or why it could not be read,
+            /// for a sequence that carries on without it.
+            ///
+            /// ```ignore
+            /// match f32::try_read_poly(POLYDB_ENTRY_00) {
+            ///     Ok((speed, when)) => (speed * 2.0).write_poly_time(POLYDB_ENTRY_01, when),
+            ///     Err(PolyReadError::Stale) => CdhCore.cmdDisp.CMD_NO_OP_STRING("speed is stale"),
+            ///     Err(_) => CdhCore.cmdDisp.CMD_NO_OP_STRING("no speed"),
+            /// }
+            /// ```
+            ///
+            /// An entry that has never been written still fails the sequence.
+            fn try_read_poly(
+                id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry,
+            ) -> Result<(Self, crate::Dict::Fw::TimeValue), fprime_core::PolyReadError> {
+                use fprime_core::Serializable;
+
+                let (__time, __value) = crate::__poly_buffers();
+                let value = fprime_core::poly::try_read(id as i64, __time, __value, crate::Wire)?;
+                Ok((value, crate::Dict::Fw::TimeValue::deserialize(__time, crate::Wire)))
+            }
+
             /// Write this value to entry `id`, stamped with the current time.
             fn write_poly(&self, id: crate::Dict::Svc::PolyDbCfg::PolyDbEntry) {
                 let (__time, __value) = crate::__poly_buffers();

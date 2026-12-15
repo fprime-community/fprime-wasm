@@ -25,6 +25,7 @@ pub use cmd::*;
 pub use konst::*;
 pub use log::*;
 pub use panic::*;
+pub use poly::PolyReadError;
 pub use prm::*;
 pub use serial::*;
 pub use serializable::*;
