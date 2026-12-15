@@ -183,10 +183,12 @@ pub struct Transform {
 
     /// `wasm-opt` flags for `split`, as `SPACEWASM_OPT` gives the linker; `none` strips
     /// without optimising. The feature set is not among them: it is the F Prime release's.
+    /// `--no-inline=*` keeps every call a frame a backtrace can name, as a new project's
+    /// `SPACEWASM_OPT` does.
     #[arg(
         long,
         value_name = "FLAGS",
-        default_value = "-Os",
+        default_value = "--no-inline=* -Os",
         allow_hyphen_values = true
     )]
     pub opt: String,

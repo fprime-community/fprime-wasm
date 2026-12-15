@@ -18,5 +18,7 @@ rustflags = [
 # The F Prime release the sequences fly on.
 FPRIME_VERSION = "{{fprime_version}}"
 
-# How `wasm-opt` optimises release builds.
-SPACEWASM_OPT = "--low-memory-unused --converge -Os"
+# How `wasm-opt` optimises release builds. `--no-inline=*` keeps it from inlining, which
+# loses the inlined call's line from a backtrace (rustc's own inlining keeps it in the
+# DWARF); drop it to trade that for a few bytes. It must come before `-Os`.
+SPACEWASM_OPT = "--no-inline=* --low-memory-unused --converge -Os"

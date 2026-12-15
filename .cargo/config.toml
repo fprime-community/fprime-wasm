@@ -9,5 +9,7 @@ rustflags = [
 ]
 
 [env]
-# Optimisation only; the feature set is the linker's to choose.
-SPACEWASM_OPT = "--low-memory-unused --converge -Os"
+# Optimisation only; the feature set is the linker's to choose. `--no-inline=*` keeps
+# `wasm-opt` from inlining, which loses the inlined call's line from a backtrace (rustc's
+# own inlining keeps it in the DWARF). It must come before `-Os`.
+SPACEWASM_OPT = "--no-inline=* --low-memory-unused --converge -Os"

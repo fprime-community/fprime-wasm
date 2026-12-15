@@ -331,6 +331,14 @@ mod tests {
             !opt.contains("--enable-") && !opt.contains("--mvp-features"),
             "{opt}"
         );
+        // A pass argument after `-Os` is read too late to stop its inlining, silently.
+        let flags: Vec<&str> = opt.split_whitespace().collect();
+        let no_inline = flags.iter().position(|&f| f == "--no-inline=*");
+        let os = flags.iter().position(|&f| f == "-Os");
+        assert!(
+            matches!((no_inline, os), (Some(n), Some(o)) if n < o),
+            "`--no-inline=*` must come before `-Os`: {opt}"
+        );
         // The linker requires its bundled `wasm-opt` itself; a project need not.
         assert!(
             config["env"].get("SPACEWASM_WASM_OPT_REQUIRED").is_none(),
