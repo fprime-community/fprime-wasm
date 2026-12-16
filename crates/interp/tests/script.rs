@@ -92,23 +92,21 @@ fn outcome_of(sequence: &str, response: i32) -> Outcome {
     report.outcome
 }
 
-/// A response `Fw::CmdResponse` does not define never reaches a permissive sequence as one:
-/// the guest panics with `InvalidStatus`, as it does for a parameter status it does not
-/// know. `dispatch` is permissive, so the fail mode is not what stops it.
+/// A permissive sequence is handed the response the host gave, as the variant that names it,
+/// for every response `fprime_core::CmdResponse` has. `permissive` exits with 100 plus the
+/// number of the variant it matched.
+///
+/// A status outside the enum is deliberately not tried. `command` does not check for one,
+/// so the sequence would be matching on a value that is none of the variants, and what that
+/// does is undefined.
 #[test]
-fn permissive_refuses_a_response_outside_cmd_response() {
-    for response in [8, -1, 255, 256, i32::MIN, i32::MAX] {
+fn permissive_gets_the_response_the_host_gave() {
+    for response in 0..=interp::CmdResponse::DispatchedUntracked as i32 {
         assert_eq!(
-            outcome_of("dispatch", response),
-            Outcome::Panicked(interp::PanicCode::InvalidStatus as i32),
+            outcome_of("permissive", response),
+            Outcome::Exited(100 + response),
             "response {response}"
         );
-    }
-
-    // Every one it does define comes back, up to the last: DISPATCHED_UNTRACKED.
-    for response in 0..=interp::CmdResponse::DispatchedUntracked as i32 {
-        let outcome = outcome_of("dispatch", response);
-        assert!(outcome.is_nominal(), "response {response}: {outcome:?}");
     }
 }
 

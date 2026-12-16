@@ -114,3 +114,39 @@ fn bool_encoding_uses_the_dictionary_constant() {
     assert!(flight.contains("crate::Dict::FW_SERIALIZE_TRUE_VALUE as u8"));
     assert!(flight.contains("put_bool(&mut __buf, __offset, flag, 0x1, 0x0)"));
 }
+
+/// Every response the dictionary defines is asserted to be one `fprime_core::CmdResponse`
+/// has, including one it does not have yet: that is the assertion that fails the build.
+#[test]
+fn every_dictionary_response_is_asserted() {
+    let mut dict = fprime_dictionary::parse(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../fprime_dictionary/src/test/RefTopologyDictionary.json"),
+    );
+    let Some(fprime_dictionary::TypeDefinition::Enum(response)) =
+        dict.type_definitions.get_mut("Fw.CmdResponse")
+    else {
+        panic!("the fixture dictionary has no Fw.CmdResponse");
+    };
+    let defined = response.enumerated_constants.len();
+    response
+        .enumerated_constants
+        .push(fprime_dictionary::EnumConstant {
+            name: "NOT_YET_KNOWN".to_string(),
+            value: 8,
+            annotation: None,
+        });
+
+    let mut buf = BufWriter::new(Vec::new());
+    generate_to_file(&dict, &mut buf);
+    let flight = String::from_utf8(buf.into_inner().expect("bytes")).expect("utf8");
+
+    assert_eq!(
+        flight
+            .matches("fprime_core::CmdResponse::from_status(")
+            .count(),
+        defined + 1
+    );
+    assert!(flight.contains("fprime_core::CmdResponse::from_status(8).is_some()"));
+    assert!(flight.contains("Fw.CmdResponse::NOT_YET_KNOWN (8)"));
+}
