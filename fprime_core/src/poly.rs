@@ -146,7 +146,7 @@ pub fn try_read<T: PolyType>(
 }
 
 /// Tag the `len` value bytes already serialized after the tag in `value_buf` and write them to
-/// entry `id`. Shared by every [`write`], so each type adds only its serialize.
+/// entry `id`. Shared by every [`write()`], so each type adds only its serialize.
 #[inline(never)]
 fn write_tagged(
     id: i64,
