@@ -453,3 +453,18 @@ pub mod Desc {
         }
     }
 }
+impl From<crate::Cmd::Svc::WasmSequencer> for u64 {
+    fn from(instance: crate::Cmd::Svc::WasmSequencer) -> u64 {
+        instance.base_id as u64
+    }
+}
+impl From<crate::Tlm::Svc::WasmSequencer> for u64 {
+    fn from(instance: crate::Tlm::Svc::WasmSequencer) -> u64 {
+        instance.base_id as u64
+    }
+}
+impl From<crate::Prm::Svc::WasmSequencer> for u64 {
+    fn from(instance: crate::Prm::Svc::WasmSequencer) -> u64 {
+        instance.base_id as u64
+    }
+}

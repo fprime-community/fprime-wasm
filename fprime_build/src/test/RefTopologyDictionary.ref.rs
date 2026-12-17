@@ -266,7 +266,7 @@ pub mod Cmd {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl DpDemo {
             /// Select a colour
@@ -292,12 +292,12 @@ pub mod Cmd {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl RecvBuff {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl SignalGen {
             /// Request a data product from the signal generator
@@ -315,7 +315,7 @@ pub mod Cmd {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl TypeDemo {
             /// A single enumeration
@@ -496,7 +496,7 @@ pub mod Cmd {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl CommandDispatcher {
             /// No-op command
@@ -525,7 +525,7 @@ pub mod Cmd {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl EventManager {
             /// Set the event filter
@@ -541,7 +541,7 @@ pub mod Cmd {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl Health {
             /// Enable or disable pinging of one entry
@@ -557,7 +557,7 @@ pub mod Cmd {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl WasmSequencer {
             /// Load a sequence
@@ -664,22 +664,22 @@ pub mod Tlm {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl DpDemo {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl RecvBuff {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl SignalGen {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl TypeDemo {
             /// An enumeration channel
@@ -739,7 +739,7 @@ pub mod Tlm {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl CommandDispatcher {
             /// Commands dispatched
@@ -748,7 +748,7 @@ pub mod Tlm {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl EventManager {
             /// Events dropped, typed through an alias chain
@@ -759,12 +759,12 @@ pub mod Tlm {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl Health {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl WasmSequencer {
             /// Sequences successfully completed
@@ -859,12 +859,12 @@ pub mod Prm {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl DpDemo {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl RecvBuff {
             /// A u32 parameter
@@ -873,12 +873,12 @@ pub mod Prm {
         }
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl SignalGen {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl TypeDemo {
             /// An enumeration parameter
@@ -893,22 +893,22 @@ pub mod Prm {
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl CommandDispatcher {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl EventManager {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl Health {}
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
         impl WasmSequencer {
             /// A u64 parameter

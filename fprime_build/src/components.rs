@@ -8,7 +8,7 @@
 //! definition holding an instance's base ID, with each item an offset from it:
 //!
 //! ```ignore
-//! pub struct WasmSequencer { pub base_id: FwIdType }
+//! pub struct WasmSequencer { pub(crate) base_id: FwIdType }
 //! impl WasmSequencer {
 //!     #[fprime_command(offset = 0x5)]
 //!     pub fn PAUSE(&self) -> fprime_core::CmdResponse {}
@@ -210,7 +210,7 @@ fn component(kind: Namespace, component: &Component<'_>) -> (Qualifier, TokenStr
     let tokens = quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct #name {
-            pub base_id: crate::Dict::FwIdType,
+            pub(crate) base_id: crate::Dict::FwIdType,
         }
 
         impl #name {
@@ -257,6 +257,34 @@ fn current(kind: Namespace, component: &Component<'_>) -> TokenStream {
             }
         }
     }
+}
+
+/// `u64::from(Ref.wasmSeq)`: a sequencer instance's base ID, in each of `Cmd`, `Tlm` and
+/// `Prm`, for the descriptors and so for tests alone.
+///
+/// `None` without the sequencer's struct, which [`tree`] emits only for a dictionary listing
+/// an instance of it in `componentInstances`.
+pub fn engine_ids(dict: &Dictionary) -> Option<TokenStream> {
+    if !dict
+        .component_instances
+        .iter()
+        .any(|instance| instance.component == SEQUENCER)
+    {
+        return None;
+    }
+
+    let impls = [Namespace::Cmd, Namespace::Tlm, Namespace::Prm].map(|kind| {
+        let sequencer = struct_path(kind, SEQUENCER);
+        quote! {
+            impl From<#sequencer> for u64 {
+                fn from(instance: #sequencer) -> u64 {
+                    instance.base_id as u64
+                }
+            }
+        }
+    });
+
+    Some(quote! { #(#impls)* })
 }
 
 /// The instances under one topology qualifier, e.g. `Ref`, and the qualifiers nested in it.

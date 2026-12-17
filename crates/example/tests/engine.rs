@@ -7,7 +7,7 @@ use fprime_test::*;
 /// On `Ref.wasmSeq` it reads and commands `Ref.wasmSeq`, and nothing on the other engine.
 #[fprime_test(sequence = "self_pause")]
 fn commands_the_first_engine(t: Test) {
-    t.running_on(Ref.wasmSeq.base_id);
+    t.running_on(Ref.wasmSeq);
     t.initial_telemetry(Ref.wasmSeq.SequencesFailed, 1u64);
     t.initial_parameter(Ref.wasmSeq.INSTRUCTION_FUEL, 20u64);
     t.expect_command(Ref.wasmSeq.PAUSE());
@@ -24,7 +24,7 @@ fn commands_the_first_engine(t: Test) {
 /// The same module on `Ref.wasmSeq2` reads and commands `Ref.wasmSeq2` instead.
 #[fprime_test(sequence = "self_pause")]
 fn commands_the_second_engine(t: Test) {
-    t.running_on(Ref.wasmSeq2.base_id);
+    t.running_on(Ref.wasmSeq2);
     t.initial_telemetry(Ref.wasmSeq2.SequencesFailed, 1u64);
     t.initial_parameter(Ref.wasmSeq2.INSTRUCTION_FUEL, 20u64);
     t.expect_command(Ref.wasmSeq2.PAUSE());
@@ -41,7 +41,7 @@ fn commands_the_second_engine(t: Test) {
 /// No failed sequences on its own engine: no reload, and the parameter is never read.
 #[fprime_test(sequence = "self_pause")]
 fn healthy_engine_is_not_reloaded(t: Test) {
-    t.running_on(Ref.wasmSeq2.base_id);
+    t.running_on(Ref.wasmSeq2);
     t.initial_telemetry(Ref.wasmSeq2.SequencesFailed, 0u64);
     t.expect_command(Ref.wasmSeq2.PAUSE());
     t.expect_command(Ref.wasmSeq2.CONTINUE());
@@ -78,8 +78,8 @@ fn instances_are_the_topology_values() {
 /// The base ID plus the component's offset is the ID FPP assigned each instance.
 #[test]
 fn instance_ids_match_the_dictionary() {
-    assert_eq!(Ref.wasmSeq.base_id, 0x1000_7000);
-    assert_eq!(Ref.wasmSeq2.base_id, 0x1000_8000);
+    assert_eq!(u64::from(Ref.wasmSeq), 0x1000_7000);
+    assert_eq!(u64::from(Ref.wasmSeq2), 0x1000_8000);
     assert_eq!(Desc::Cmd::Ref::wasmSeq::PAUSE.opcode, 0x1000_7005);
     assert_eq!(Desc::Cmd::Ref::wasmSeq2::PAUSE.opcode, 0x1000_8005);
     assert_eq!(Desc::Tlm::Ref::wasmSeq2::SequencesFailed.id, 0x1000_8003);

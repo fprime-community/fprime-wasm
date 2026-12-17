@@ -165,7 +165,8 @@ pub(crate) fn generate_descriptors_to_file<W: ?Sized + Write>(
     }
 
     let descs: CodeTree = descs.into();
-    let tokens = descs.module_nesting("Desc");
+    let mut tokens = descs.module_nesting("Desc");
+    tokens.extend(components::engine_ids(dict));
 
     writer
         .write_all(render_tokens(tokens).as_bytes())
