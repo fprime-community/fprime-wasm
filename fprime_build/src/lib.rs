@@ -1,7 +1,5 @@
 use crate::tree::{CodeTree, Definition};
-use fprime_dictionary::{
-    SERIALIZE_FALSE_VALUE, SERIALIZE_TRUE_VALUE, SIZE_STORE_TYPE, TypeDefinition,
-};
+use fprime_dictionary::{SERIALIZE_FALSE_VALUE, SERIALIZE_TRUE_VALUE, SIZE_STORE_TYPE};
 use proc_macro2::TokenStream;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -37,12 +35,8 @@ pub(crate) fn generate_to_file<W: ?Sized + Write>(
     dict: &fprime_dictionary::Dictionary,
     writer: &mut BufWriter<W>,
 ) {
-    if !matches!(
-        dict.type_definitions.get("Fw.CmdResponse"),
-        Some(TypeDefinition::Enum(_))
-    ) {
-        panic!("Fw.CmdResponse enum not found in dictionary");
-    }
+    // Also what refuses a dictionary without an `Fw.CmdResponse`.
+    let response_check = commands::response_check(dict);
 
     let mut definitions = vec![];
 
@@ -116,6 +110,7 @@ pub(crate) fn generate_to_file<W: ?Sized + Write>(
 
     let tokens: TokenStream = util::global_helpers(dict)
         .into_iter()
+        .chain(response_check)
         .chain(Into::<CodeTree>::into(definitions).module_nesting("Dict"))
         .chain(Into::<CodeTree>::into(cmds).struct_nesting("Cmd"))
         .chain(Into::<CodeTree>::into(tlms).struct_nesting("Tlm"))

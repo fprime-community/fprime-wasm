@@ -97,6 +97,50 @@ fn script_refuses_command() {
     assert_eq!(script.borrow().commands, 1, "the script must be consulted");
 }
 
+/// The outcome of `sequence` when its one command gets `response`.
+fn outcome_of(sequence: &str, response: i32) -> Outcome {
+    let (report, _) = run_scripted(
+        sequence,
+        Scripted {
+            responses: vec![Some(response)],
+            ..Scripted::default()
+        },
+    );
+    report.outcome
+}
+
+/// A permissive sequence is handed the response the host gave, as the variant that names it,
+/// for every response `fprime_core::CmdResponse` has. `permissive` exits with 100 plus the
+/// number of the variant it matched.
+///
+/// A status outside the enum is deliberately not tried. `command` does not check for one,
+/// so the sequence would be matching on a value that is none of the variants, and what that
+/// does is undefined.
+#[test]
+fn permissive_gets_the_response_the_host_gave() {
+    for response in 0..=interp::CmdResponse::DispatchedUntracked as i32 {
+        assert_eq!(
+            outcome_of("permissive", response),
+            Outcome::Exited(100 + response),
+            "response {response}"
+        );
+    }
+}
+
+/// A checked sequence fails on anything but OK, and the failure is the command's whether or
+/// not the status names a response.
+#[test]
+fn checked_fails_the_command_on_anything_but_ok() {
+    assert!(outcome_of("checked", 0).is_nominal());
+    for response in [1, 4, 7, 8, -1, 256, i32::MIN, i32::MAX] {
+        assert_eq!(
+            outcome_of("checked", response),
+            Outcome::Panicked(interp::PanicCode::CmdFailed as i32),
+            "response {response}"
+        );
+    }
+}
+
 /// A script is the only source of a telemetry value.
 #[test]
 fn script_answers_telemetry() {
