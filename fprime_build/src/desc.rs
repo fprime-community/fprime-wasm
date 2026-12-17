@@ -1,5 +1,6 @@
 //! Dictionary item descriptors for interacting with `#[fprime_test]`
 
+use crate::commands::response_code;
 use crate::tree::Qualifier;
 use crate::types::type_name;
 use crate::util::{annotate, hex_literal, split_identifier, str_to_ident};
@@ -74,15 +75,7 @@ pub fn responses(dict: &Dictionary) -> Option<(Qualifier, TokenStream)> {
 
     let constants = response.enumerated_constants.iter().map(|constant| {
         let name = str_to_ident(&constant.name);
-        // Checked, not truncated: `cmd` returns an `i32`.
-        let value = i32::try_from(constant.value).unwrap_or_else(|_| {
-            panic!(
-                "Fw.CmdResponse::{} is {}, which does not fit the i32 the `cmd` host \
-                 function returns",
-                constant.name, constant.value
-            )
-        });
-        let value = Literal::i32_unsuffixed(value);
+        let value = Literal::i32_unsuffixed(response_code(constant));
         let label = Literal::string(&constant.name);
         annotate(
             quote! {

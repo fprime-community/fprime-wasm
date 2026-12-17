@@ -43,6 +43,34 @@ impl PartialOrd for crate::Dict::Fw::TimeValue {
         self.useconds.partial_cmp(&other.useconds)
     }
 }
+/// `fprime_core::command` returns the host's `Fw.CmdResponse` unchecked, so
+/// `fprime_core::CmdResponse` must have every response this dictionary defines.
+const _: () = {
+    assert!(
+        fprime_core::CmdResponse::from_status(0).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::OK (0)"
+    );
+    assert!(
+        fprime_core::CmdResponse::from_status(1).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::INVALID_OPCODE (1)"
+    );
+    assert!(
+        fprime_core::CmdResponse::from_status(2).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::VALIDATION_ERROR (2)"
+    );
+    assert!(
+        fprime_core::CmdResponse::from_status(3).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::FORMAT_ERROR (3)"
+    );
+    assert!(
+        fprime_core::CmdResponse::from_status(4).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::EXECUTION_ERROR (4)"
+    );
+    assert!(
+        fprime_core::CmdResponse::from_status(5).is_some(),
+        "fprime_core::CmdResponse has no variant for the dictionary's Fw.CmdResponse::BUSY (5)"
+    );
+};
 pub mod Dict {
     #[allow(unused_imports)]
     use fprime_core::*;
