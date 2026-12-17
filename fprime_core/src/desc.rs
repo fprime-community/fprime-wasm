@@ -1,11 +1,11 @@
-//! Dictionary point descriptors for generated `Desc` consts and test scaffolding.
+//! Dictionary item descriptors for generated `Desc` consts and test scaffolding.
 //!
 //! Unused consts cost nothing on board — they aren't codegen'd.
 
 use crate::{Serializable, StrTruncate, String, StringPrefixType};
 use core::marker::PhantomData;
 
-/// A telemetry channel; `I` is the point's wire type, the one [`Serializable`] writes.
+/// A telemetry channel; `I` is the item's wire type, the one [`Serializable`] writes.
 /// A `string size N` channel is a `Chan<String<N>>`, which a test still supplies with a
 /// plain `&str` — see [`IntoWire`].
 pub struct Chan<I: Serializable> {
@@ -67,8 +67,8 @@ impl<I: Serializable> Clone for Prm<I> {
 }
 impl<I: Serializable> Copy for Prm<I> {}
 
-/// What a test may write where a point of wire type `I` is expected: the wire type itself,
-/// or a `&str` for a `string size N` point.
+/// What a test may write where an item of wire type `I` is expected: the wire type itself,
+/// or a `&str` for a `string size N` item.
 ///
 /// This is why a descriptor needs no encoder of its own — every dictionary type is
 /// [`Serializable`], and the one type a test would rather write by hand than construct,
@@ -84,7 +84,7 @@ impl<I: Serializable> IntoWire<I> for I {
 }
 
 impl<const N: usize, P: StringPrefixType> IntoWire<String<N, P>> for &str {
-    /// Truncated to what the point holds, as assigning to an `Fw::String` is on board.
+    /// Truncated to what the item holds, as assigning to an `Fw::String` is on board.
     fn into_wire(self) -> String<N, P> {
         StrTruncate::truncate(self)
     }

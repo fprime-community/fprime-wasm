@@ -68,6 +68,10 @@ pub enum Call {
         received: u32,
         status: i32,
     },
+    /// The guest asked which engine it runs on.
+    BaseId {
+        base_id: u64,
+    },
 }
 
 /// How much an issue matters.

@@ -1,7 +1,7 @@
-//! A dictionary point becomes the `Desc` descriptor a test matches on.
+//! A dictionary item becomes the `Desc` descriptor a test matches on.
 
 use crate::infer_path::scan::{Chain, Lower, Rewrite, scan};
-use crate::infer_path::symbols::{Point, Symbols};
+use crate::infer_path::symbols::{Item, Symbols};
 use fprime_dictionary::naming::{Namespace, desc_path};
 use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::{quote, quote_spanned};
@@ -18,8 +18,8 @@ fn spanned_desc_path(namespace: Namespace, segments: &[Ident], scaffold: Span) -
     quote_spanned! { scaffold => crate::Desc::#namespace #(:: #segments)* }
 }
 
-/// Pass two of `#[fprime_test]`: every dictionary point in a test body becomes a `Desc`
-/// descriptor. A chain that is not a point — `t.initial_telemetry(..)`,
+/// Pass two of `#[fprime_test]`: every dictionary item in a test body becomes a `Desc`
+/// descriptor. A chain that is not an item — `t.initial_telemetry(..)`,
 /// `event().containing(..)`, a local — is left alone.
 ///
 /// `completing` says an editor is mid-keystroke in this body, which suppresses diagnostics.
@@ -43,9 +43,9 @@ impl Lower for Describe<'_> {
     fn chain(&self, chain: &Chain<'_>) -> Rewrite {
         // Anything but a command call is a bare descriptor. A channel written with parentheses
         // keeps them, for rustc to reject at the right token.
-        let (Point::Command(command), Some(args)) = (&chain.point, &chain.args) else {
+        let (Item::Command(command), Some(args)) = (&chain.item, &chain.args) else {
             return Rewrite::Chain(spanned_desc_path(
-                chain.point.namespace(),
+                chain.item.namespace(),
                 &chain.segments,
                 chain.scaffold,
             ));
@@ -58,7 +58,7 @@ impl Lower for Describe<'_> {
                 return Rewrite::Call(buffer.block(&original, {
                     // Unspanned: the author's tokens are already in `if false { .. }`, and a
                     // second copy of their spans would give goto two definitions.
-                    let path = desc_path(chain.point.namespace(), &chain.name);
+                    let path = desc_path(chain.item.namespace(), &chain.name);
                     quote! {
                         {
                             // A const of reference type gives `&'static [u8]` without static

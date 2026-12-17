@@ -5,11 +5,11 @@
 //! empty rather than shifting later arguments onto earlier parameters.
 
 use crate::infer_path::name::dictionary_name;
-use crate::infer_path::symbols::{Point, Symbols};
+use crate::infer_path::symbols::{Item, Symbols};
 use fprime_dictionary::naming::Namespace;
 use proc_macro2::{Delimiter, Group, Ident, Span, TokenStream, TokenTree};
 
-/// A dotted chain the author wrote, resolved to a dictionary point.
+/// A dotted chain the author wrote, resolved to a dictionary item.
 pub(super) struct Chain<'a> {
     /// The dictionary's own dotted name, e.g. `"Ref.power.PWR_OFF"`.
     pub(super) name: String,
@@ -20,7 +20,7 @@ pub(super) struct Chain<'a> {
     /// `describe::spanned_desc_path`.
     pub(super) scaffold: Span,
     /// What the dictionary says this name is.
-    pub(super) point: Point<'a>,
+    pub(super) item: Item<'a>,
     /// The `( .. )` after the chain, if any — what tells a call from a bare `Ref.power.PWR_OFF`.
     pub(super) args: Option<Group>,
     /// The chain as written — the `::`-qualified receiver and every `.` included, which
@@ -115,7 +115,7 @@ fn begins_a_chain(trees: &[TokenTree], index: usize) -> bool {
     }
 }
 
-/// The longest chain starting at `index`, if it names a dictionary point, with the index just
+/// The longest chain starting at `index`, if it names a dictionary item, with the index just
 /// past the chain itself — which is where its `( .. )` would be.
 fn resolve<'a>(
     symbols: &'a Symbols,
@@ -128,7 +128,7 @@ fn resolve<'a>(
 
     // A `::`-qualified receiver is skipped past, so `crate::Ref.dpDemo.CMD` resolves as
     // `Ref.dpDemo.CMD` does — except a `Cmd::`, `Tlm::` or `Prm::` just before the root,
-    // which says which of a shared name's points is meant.
+    // which says which of a shared name's items is meant.
     at += 1;
     while let Some(segment) = path_separator_at(trees, at) {
         qualifier = Some(root);
@@ -150,15 +150,15 @@ fn resolve<'a>(
     }
 
     let name = parts.join(".");
-    let point = symbols.point(namespace, &name)?;
+    let item = symbols.item(namespace, &name)?;
 
     Some((
         Chain {
             name,
             segments,
-            // `Symbols::point` refuses a name with no `.`, so this is always the author's.
+            // `Symbols::item` refuses a name with no `.`, so this is always the author's.
             scaffold: scaffold.unwrap_or_else(Span::call_site),
-            point,
+            item,
             args: parenthesised(trees, at),
             written: trees[index..at].iter().cloned().collect(),
         },

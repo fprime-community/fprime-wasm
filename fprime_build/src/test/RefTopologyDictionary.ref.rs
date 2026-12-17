@@ -285,441 +285,734 @@ pub mod Cmd {
     use fprime_core::*;
     #[allow(unused_imports)]
     use super::Dict::FwOpcodeType;
-    pub struct CdhCore_cmdDisp {}
-    impl CdhCore_cmdDisp {
-        pub const DEFAULT: Self = Self {};
-        /// No-op command
-        #[fprime_command(opcode = 0x1000000)]
-        pub fn CMD_NO_OP(&self) -> fprime_core::CmdResponse {}
-        /// No-op command with a string argument
-        ///
-        ///  * `arg1`
-        #[fprime_command(opcode = 0x1000001)]
-        pub fn CMD_NO_OP_STRING(
-            &self,
-            arg1: crate::String<40>,
-        ) -> fprime_core::CmdResponse {}
-        /// A command with a signed, a float and an unsigned argument
-        ///
-        ///  * `arg1`
-        ///  * `arg2`
-        ///  * `arg3`
-        #[fprime_command(opcode = 0x1000002)]
-        pub fn CMD_TEST_CMD_1(
-            &self,
-            arg1: i32,
-            arg2: f32,
-            arg3: u8,
-        ) -> fprime_core::CmdResponse {}
+    #[allow(unused_imports)]
+    use super::{__SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+    pub mod Ref {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct DpDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl DpDemo {
+            /// Select a colour
+            ///
+            ///  * `color`
+            #[fprime_command(offset = 0x0)]
+            pub fn SelectColor(
+                &self,
+                color: crate::Dict::Ref::DpDemo::ColorEnum,
+            ) -> fprime_core::CmdResponse {}
+            /// Request a data product
+            ///
+            ///  * `reqType`
+            ///  * `priority`
+            ///  * `proc`
+            #[fprime_command(offset = 0x1)]
+            pub fn Dp(
+                &self,
+                reqType: crate::Dict::Ref::DpDemo::DpReqType,
+                priority: u32,
+                proc: crate::Dict::Fw::DpCfg::ProcType,
+            ) -> fprime_core::CmdResponse {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct RecvBuff {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl RecvBuff {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct SignalGen {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl SignalGen {
+            /// Request a data product from the signal generator
+            ///
+            ///  * `reqType`
+            ///  * `records`
+            ///  * `priority`
+            #[fprime_command(offset = 0x3)]
+            pub fn Dp(
+                &self,
+                reqType: crate::Dict::Ref::SignalGen::DpReqType,
+                records: u32,
+                priority: u32,
+            ) -> fprime_core::CmdResponse {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct TypeDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl TypeDemo {
+            /// A single enumeration
+            ///
+            ///  * `choice`
+            #[fprime_command(offset = 0x0)]
+            pub fn CHOICE(
+                &self,
+                choice: crate::Dict::Ref::Choice,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of enumerations
+            ///
+            ///  * `choices`
+            #[fprime_command(offset = 0x3)]
+            pub fn CHOICES(
+                &self,
+                choices: crate::Dict::Ref::ManyChoices,
+            ) -> fprime_core::CmdResponse {}
+            /// A structure of enumerations
+            ///
+            ///  * `choices`
+            #[fprime_command(offset = 0xB)]
+            pub fn CHOICE_PAIR(
+                &self,
+                choices: crate::Dict::Ref::ChoicePair,
+            ) -> fprime_core::CmdResponse {}
+            /// A structure with scalars either side of it
+            ///
+            ///  * `repeat`
+            ///  * `choices`
+            ///  * `repeat_max`
+            #[fprime_command(offset = 0xC)]
+            pub fn CHOICE_PAIR_WITH_FRIENDS(
+                &self,
+                repeat: u8,
+                choices: crate::Dict::Ref::ChoicePair,
+                repeat_max: u8,
+            ) -> fprime_core::CmdResponse {}
+            /// A nested structure, the deepest shape in the dictionary
+            ///
+            ///  * `choices`
+            #[fprime_command(offset = 0xF)]
+            pub fn GLUTTON_OF_CHOICE(
+                &self,
+                choices: crate::Dict::Ref::ChoiceSlurry,
+            ) -> fprime_core::CmdResponse {}
+            /// Every scalar width, inside a structure
+            ///
+            ///  * `scalar_input`
+            #[fprime_command(offset = 0x15)]
+            pub fn SEND_SCALARS(
+                &self,
+                scalar_input: crate::Dict::Ref::ScalarStruct,
+            ) -> fprime_core::CmdResponse {}
+            /// Every integer width as a separate argument
+            ///
+            ///  * `a`
+            ///  * `b`
+            ///  * `c`
+            ///  * `d`
+            ///  * `e`
+            ///  * `f`
+            ///  * `g`
+            ///  * `h`
+            #[fprime_command(offset = 0x16)]
+            pub fn SEND_INTS(
+                &self,
+                a: u8,
+                b: i8,
+                c: u16,
+                d: i16,
+                e: u32,
+                f: i32,
+                g: u64,
+                h: i64,
+            ) -> fprime_core::CmdResponse {}
+            /// Both float widths
+            ///
+            ///  * `single`
+            ///  * `double`
+            #[fprime_command(offset = 0x17)]
+            pub fn SEND_FLOATS(
+                &self,
+                single: f32,
+                double: f64,
+            ) -> fprime_core::CmdResponse {}
+            /// A boolean argument
+            ///
+            ///  * `flag`
+            #[fprime_command(offset = 0x18)]
+            pub fn SEND_BOOL(&self, flag: bool) -> fprime_core::CmdResponse {}
+            /// An argument whose type is an alias
+            ///
+            ///  * `aliased`
+            #[fprime_command(offset = 0x19)]
+            pub fn SEND_ALIAS(
+                &self,
+                aliased: crate::Dict::Ref::AliasedU32,
+            ) -> fprime_core::CmdResponse {}
+            /// An enumeration that needs an i64 on the wire
+            ///
+            ///  * `choice`
+            #[fprime_command(offset = 0x1A)]
+            pub fn SEND_WIDE_CHOICE(
+                &self,
+                choice: crate::Dict::Ref::WideChoice,
+            ) -> fprime_core::CmdResponse {}
+            /// A string short enough to make truncation easy to hit
+            ///
+            ///  * `tiny`
+            #[fprime_command(offset = 0x1B)]
+            pub fn SEND_TINY_STRING(
+                &self,
+                tiny: crate::String<8>,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of arrays
+            ///
+            ///  * `choices`
+            #[fprime_command(offset = 0x1C)]
+            pub fn SEND_2D(
+                &self,
+                choices: crate::Dict::Ref::TooManyChoices,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of scalars
+            ///
+            ///  * `values`
+            #[fprime_command(offset = 0x1D)]
+            pub fn SEND_U32_ARRAY(
+                &self,
+                values: crate::Dict::Ref::DpDemo::U32Array,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of booleans
+            ///
+            ///  * `flags`
+            #[fprime_command(offset = 0x1E)]
+            pub fn SEND_BOOL_ARRAY(
+                &self,
+                flags: crate::Dict::Ref::DpDemo::BooleanArray,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of floats
+            ///
+            ///  * `values`
+            #[fprime_command(offset = 0x1F)]
+            pub fn SEND_FLOAT_ARRAY(
+                &self,
+                values: crate::Dict::Ref::DpDemo::F32Array,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of enumerations of a different width
+            ///
+            ///  * `colors`
+            #[fprime_command(offset = 0x20)]
+            pub fn SEND_COLOR_ARRAY(
+                &self,
+                colors: crate::Dict::Ref::DpDemo::EnumArray,
+            ) -> fprime_core::CmdResponse {}
+            /// An array of strings, which cannot be encoded at compile time
+            ///
+            ///  * `names`
+            #[fprime_command(offset = 0x21)]
+            pub fn SEND_NAMES(
+                &self,
+                r#names: crate::Dict::Ref::DpDemo::StringArray,
+            ) -> fprime_core::CmdResponse {}
+            /// A structure with a string member, which cannot be encoded at compile time
+            ///
+            ///  * `info`
+            #[fprime_command(offset = 0x22)]
+            pub fn SEND_COLOR_INFO(
+                &self,
+                info: crate::Dict::Ref::DpDemo::ColorInfoStruct,
+            ) -> fprime_core::CmdResponse {}
+        }
     }
-    pub struct CdhCore_events {}
-    impl CdhCore_events {
-        pub const DEFAULT: Self = Self {};
-        /// Set the event filter
-        ///
-        ///  * `filterLevel`
-        ///  * `filterEnabled`
-        #[fprime_command(opcode = 0x1001000)]
-        pub fn SET_EVENT_FILTER(
-            &self,
-            filterLevel: crate::Dict::Svc::EventManager::FilterSeverity,
-            filterEnabled: crate::Dict::Svc::EventManager::Enabled,
-        ) -> fprime_core::CmdResponse {}
+    pub mod Svc {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct CommandDispatcher {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl CommandDispatcher {
+            /// No-op command
+            #[fprime_command(offset = 0x0)]
+            pub fn CMD_NO_OP(&self) -> fprime_core::CmdResponse {}
+            /// No-op command with a string argument
+            ///
+            ///  * `arg1`
+            #[fprime_command(offset = 0x1)]
+            pub fn CMD_NO_OP_STRING(
+                &self,
+                arg1: crate::String<40>,
+            ) -> fprime_core::CmdResponse {}
+            /// A command with a signed, a float and an unsigned argument
+            ///
+            ///  * `arg1`
+            ///  * `arg2`
+            ///  * `arg3`
+            #[fprime_command(offset = 0x2)]
+            pub fn CMD_TEST_CMD_1(
+                &self,
+                arg1: i32,
+                arg2: f32,
+                arg3: u8,
+            ) -> fprime_core::CmdResponse {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct EventManager {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl EventManager {
+            /// Set the event filter
+            ///
+            ///  * `filterLevel`
+            ///  * `filterEnabled`
+            #[fprime_command(offset = 0x0)]
+            pub fn SET_EVENT_FILTER(
+                &self,
+                filterLevel: crate::Dict::Svc::EventManager::FilterSeverity,
+                filterEnabled: crate::Dict::Svc::EventManager::Enabled,
+            ) -> fprime_core::CmdResponse {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct Health {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl Health {
+            /// Enable or disable pinging of one entry
+            ///
+            ///  * `entry`
+            ///  * `enable`
+            #[fprime_command(offset = 0x1)]
+            pub fn HLTH_PING_ENABLE(
+                &self,
+                entry: crate::String<40>,
+                enable: crate::Dict::Fw::Enabled,
+            ) -> fprime_core::CmdResponse {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct WasmSequencer {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl WasmSequencer {
+            /// Load a sequence
+            ///
+            ///  * `fileName`
+            #[fprime_command(offset = 0x2)]
+            pub fn LOAD(
+                &self,
+                fileName: crate::String<240>,
+            ) -> fprime_core::CmdResponse {}
+            /// Pauses the execution of the sequencer, just before it is about to start spinning.
+            /// This simply pends a pause flag that will be taken before the sequence engine starts
+            /// up again.
+            ///
+            /// This command completes immediately
+            #[fprime_command(offset = 0x5)]
+            pub fn PAUSE(&self) -> fprime_core::CmdResponse {}
+            /// Resume the sequence from a paused state
+            #[fprime_command(offset = 0x6)]
+            pub fn CONTINUE(&self) -> fprime_core::CmdResponse {}
+        }
+        impl WasmSequencer {
+            /// Every instance in the topology, as the topology's own constants.
+            pub const INSTANCES: [Self; 2] = [
+                crate::Cmd::Ref.wasmSeq,
+                crate::Cmd::Ref.wasmSeq2,
+            ];
+            /// The engine running this sequence, or `None` when it is not one of
+            /// [`Self::INSTANCES`] — a module built against a different topology.
+            pub fn try_current() -> Option<Self> {
+                let base_id = fprime_core::engine_base_id();
+                Self::INSTANCES
+                    .into_iter()
+                    .find(|instance| instance.base_id as u64 == base_id)
+            }
+            /// The engine running this sequence.
+            ///
+            /// Fails the sequence with `PanicCode::UnknownEngine` if it is not one of
+            /// [`Self::INSTANCES`].
+            pub fn current() -> Self {
+                match Self::try_current() {
+                    Some(engine) => engine,
+                    None => fprime_core::panic(fprime_core::PanicCode::UnknownEngine),
+                }
+            }
+        }
     }
-    pub struct CdhCore_health {}
-    impl CdhCore_health {
-        pub const DEFAULT: Self = Self {};
-        /// Enable or disable pinging of one entry
-        ///
-        ///  * `entry`
-        ///  * `enable`
-        #[fprime_command(opcode = 0x1002001)]
-        pub fn HLTH_PING_ENABLE(
-            &self,
-            entry: crate::String<40>,
-            enable: crate::Dict::Fw::Enabled,
-        ) -> fprime_core::CmdResponse {}
+    pub struct CdhCore_Instances {
+        pub cmdDisp: crate::Cmd::Svc::CommandDispatcher,
+        pub events: crate::Cmd::Svc::EventManager,
+        pub health: crate::Cmd::Svc::Health,
     }
-    pub struct CdhCore {
-        pub cmdDisp: CdhCore_cmdDisp,
-        pub events: CdhCore_events,
-        pub health: CdhCore_health,
+    pub struct Ref_Instances {
+        pub SG1: crate::Cmd::Ref::SignalGen,
+        pub dpDemo: crate::Cmd::Ref::DpDemo,
+        pub recvBuffComp: crate::Cmd::Ref::RecvBuff,
+        pub typeDemo: crate::Cmd::Ref::TypeDemo,
+        pub wasmSeq: crate::Cmd::Svc::WasmSequencer,
+        pub wasmSeq2: crate::Cmd::Svc::WasmSequencer,
     }
-    impl CdhCore {
-        pub const DEFAULT: Self = Self {
-            cmdDisp: CdhCore_cmdDisp::DEFAULT,
-            events: CdhCore_events::DEFAULT,
-            health: CdhCore_health::DEFAULT,
-        };
-    }
-    pub struct Ref_SG1 {}
-    impl Ref_SG1 {
-        pub const DEFAULT: Self = Self {};
-        /// Request a data product from the signal generator
-        ///
-        ///  * `reqType`
-        ///  * `records`
-        ///  * `priority`
-        #[fprime_command(opcode = 0x10011003)]
-        pub fn Dp(
-            &self,
-            reqType: crate::Dict::Ref::SignalGen::DpReqType,
-            records: u32,
-            priority: u32,
-        ) -> fprime_core::CmdResponse {}
-    }
-    pub struct Ref_dpDemo {}
-    impl Ref_dpDemo {
-        pub const DEFAULT: Self = Self {};
-        /// Select a colour
-        ///
-        ///  * `color`
-        #[fprime_command(opcode = 0xA10)]
-        pub fn SelectColor(
-            &self,
-            color: crate::Dict::Ref::DpDemo::ColorEnum,
-        ) -> fprime_core::CmdResponse {}
-        /// Request a data product
-        ///
-        ///  * `reqType`
-        ///  * `priority`
-        ///  * `proc`
-        #[fprime_command(opcode = 0xA11)]
-        pub fn Dp(
-            &self,
-            reqType: crate::Dict::Ref::DpDemo::DpReqType,
-            priority: u32,
-            proc: crate::Dict::Fw::DpCfg::ProcType,
-        ) -> fprime_core::CmdResponse {}
-    }
-    pub struct Ref_typeDemo {}
-    impl Ref_typeDemo {
-        pub const DEFAULT: Self = Self {};
-        /// A single enumeration
-        ///
-        ///  * `choice`
-        #[fprime_command(opcode = 0x10005000)]
-        pub fn CHOICE(
-            &self,
-            choice: crate::Dict::Ref::Choice,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of enumerations
-        ///
-        ///  * `choices`
-        #[fprime_command(opcode = 0x10005003)]
-        pub fn CHOICES(
-            &self,
-            choices: crate::Dict::Ref::ManyChoices,
-        ) -> fprime_core::CmdResponse {}
-        /// A structure of enumerations
-        ///
-        ///  * `choices`
-        #[fprime_command(opcode = 0x1000500B)]
-        pub fn CHOICE_PAIR(
-            &self,
-            choices: crate::Dict::Ref::ChoicePair,
-        ) -> fprime_core::CmdResponse {}
-        /// A structure with scalars either side of it
-        ///
-        ///  * `repeat`
-        ///  * `choices`
-        ///  * `repeat_max`
-        #[fprime_command(opcode = 0x1000500C)]
-        pub fn CHOICE_PAIR_WITH_FRIENDS(
-            &self,
-            repeat: u8,
-            choices: crate::Dict::Ref::ChoicePair,
-            repeat_max: u8,
-        ) -> fprime_core::CmdResponse {}
-        /// A nested structure, the deepest shape in the dictionary
-        ///
-        ///  * `choices`
-        #[fprime_command(opcode = 0x1000500F)]
-        pub fn GLUTTON_OF_CHOICE(
-            &self,
-            choices: crate::Dict::Ref::ChoiceSlurry,
-        ) -> fprime_core::CmdResponse {}
-        /// Every scalar width, inside a structure
-        ///
-        ///  * `scalar_input`
-        #[fprime_command(opcode = 0x10005015)]
-        pub fn SEND_SCALARS(
-            &self,
-            scalar_input: crate::Dict::Ref::ScalarStruct,
-        ) -> fprime_core::CmdResponse {}
-        /// Every integer width as a separate argument
-        ///
-        ///  * `a`
-        ///  * `b`
-        ///  * `c`
-        ///  * `d`
-        ///  * `e`
-        ///  * `f`
-        ///  * `g`
-        ///  * `h`
-        #[fprime_command(opcode = 0x10005016)]
-        pub fn SEND_INTS(
-            &self,
-            a: u8,
-            b: i8,
-            c: u16,
-            d: i16,
-            e: u32,
-            f: i32,
-            g: u64,
-            h: i64,
-        ) -> fprime_core::CmdResponse {}
-        /// Both float widths
-        ///
-        ///  * `single`
-        ///  * `double`
-        #[fprime_command(opcode = 0x10005017)]
-        pub fn SEND_FLOATS(&self, single: f32, double: f64) -> fprime_core::CmdResponse {}
-        /// A boolean argument
-        ///
-        ///  * `flag`
-        #[fprime_command(opcode = 0x10005018)]
-        pub fn SEND_BOOL(&self, flag: bool) -> fprime_core::CmdResponse {}
-        /// An argument whose type is an alias
-        ///
-        ///  * `aliased`
-        #[fprime_command(opcode = 0x10005019)]
-        pub fn SEND_ALIAS(
-            &self,
-            aliased: crate::Dict::Ref::AliasedU32,
-        ) -> fprime_core::CmdResponse {}
-        /// An enumeration that needs an i64 on the wire
-        ///
-        ///  * `choice`
-        #[fprime_command(opcode = 0x1000501A)]
-        pub fn SEND_WIDE_CHOICE(
-            &self,
-            choice: crate::Dict::Ref::WideChoice,
-        ) -> fprime_core::CmdResponse {}
-        /// A string short enough to make truncation easy to hit
-        ///
-        ///  * `tiny`
-        #[fprime_command(opcode = 0x1000501B)]
-        pub fn SEND_TINY_STRING(
-            &self,
-            tiny: crate::String<8>,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of arrays
-        ///
-        ///  * `choices`
-        #[fprime_command(opcode = 0x1000501C)]
-        pub fn SEND_2D(
-            &self,
-            choices: crate::Dict::Ref::TooManyChoices,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of scalars
-        ///
-        ///  * `values`
-        #[fprime_command(opcode = 0x1000501D)]
-        pub fn SEND_U32_ARRAY(
-            &self,
-            values: crate::Dict::Ref::DpDemo::U32Array,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of booleans
-        ///
-        ///  * `flags`
-        #[fprime_command(opcode = 0x1000501E)]
-        pub fn SEND_BOOL_ARRAY(
-            &self,
-            flags: crate::Dict::Ref::DpDemo::BooleanArray,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of floats
-        ///
-        ///  * `values`
-        #[fprime_command(opcode = 0x1000501F)]
-        pub fn SEND_FLOAT_ARRAY(
-            &self,
-            values: crate::Dict::Ref::DpDemo::F32Array,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of enumerations of a different width
-        ///
-        ///  * `colors`
-        #[fprime_command(opcode = 0x10005020)]
-        pub fn SEND_COLOR_ARRAY(
-            &self,
-            colors: crate::Dict::Ref::DpDemo::EnumArray,
-        ) -> fprime_core::CmdResponse {}
-        /// An array of strings, which cannot be encoded at compile time
-        ///
-        ///  * `names`
-        #[fprime_command(opcode = 0x10005021)]
-        pub fn SEND_NAMES(
-            &self,
-            r#names: crate::Dict::Ref::DpDemo::StringArray,
-        ) -> fprime_core::CmdResponse {}
-        /// A structure with a string member, which cannot be encoded at compile time
-        ///
-        ///  * `info`
-        #[fprime_command(opcode = 0x10005022)]
-        pub fn SEND_COLOR_INFO(
-            &self,
-            info: crate::Dict::Ref::DpDemo::ColorInfoStruct,
-        ) -> fprime_core::CmdResponse {}
-    }
-    pub struct Ref_wasmSeq {}
-    impl Ref_wasmSeq {
-        pub const DEFAULT: Self = Self {};
-        /// Load a sequence
-        ///
-        ///  * `fileName`
-        #[fprime_command(opcode = 0x10007002)]
-        pub fn LOAD(&self, fileName: crate::String<240>) -> fprime_core::CmdResponse {}
-    }
-    pub struct Ref {
-        pub SG1: Ref_SG1,
-        pub dpDemo: Ref_dpDemo,
-        pub typeDemo: Ref_typeDemo,
-        pub wasmSeq: Ref_wasmSeq,
-    }
-    impl Ref {
-        pub const DEFAULT: Self = Self {
-            SG1: Ref_SG1::DEFAULT,
-            dpDemo: Ref_dpDemo::DEFAULT,
-            typeDemo: Ref_typeDemo::DEFAULT,
-            wasmSeq: Ref_wasmSeq::DEFAULT,
-        };
-    }
-    pub const CdhCore: CdhCore = CdhCore::DEFAULT;
-    pub const Ref: Ref = Ref::DEFAULT;
+    pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
+        cmdDisp: crate::Cmd::Svc::CommandDispatcher {
+            base_id: 0x1000000,
+        },
+        events: crate::Cmd::Svc::EventManager {
+            base_id: 0x1001000,
+        },
+        health: crate::Cmd::Svc::Health {
+            base_id: 0x1002000,
+        },
+    };
+    pub const Ref: Ref_Instances = Ref_Instances {
+        SG1: crate::Cmd::Ref::SignalGen {
+            base_id: 0x10011000,
+        },
+        dpDemo: crate::Cmd::Ref::DpDemo {
+            base_id: 0xA10,
+        },
+        recvBuffComp: crate::Cmd::Ref::RecvBuff {
+            base_id: 0x10022000,
+        },
+        typeDemo: crate::Cmd::Ref::TypeDemo {
+            base_id: 0x10005000,
+        },
+        wasmSeq: crate::Cmd::Svc::WasmSequencer {
+            base_id: 0x10007000,
+        },
+        wasmSeq2: crate::Cmd::Svc::WasmSequencer {
+            base_id: 0x10008000,
+        },
+    };
 }
 pub mod Tlm {
     #[allow(unused_imports)]
     use fprime_core::*;
     #[allow(unused_imports)]
     use super::Dict::FwOpcodeType;
-    pub struct CdhCore_cmdDisp {}
-    impl CdhCore_cmdDisp {
-        pub const DEFAULT: Self = Self {};
-        /// Commands dispatched
-        #[fprime_telemetry(id = 0x1000000)]
-        pub fn CommandsDispatched(&self) -> (u32, super::Dict::Fw::TimeValue) {}
+    #[allow(unused_imports)]
+    use super::{__SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+    pub mod Ref {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct DpDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl DpDemo {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct RecvBuff {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl RecvBuff {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct SignalGen {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl SignalGen {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct TypeDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl TypeDemo {
+            /// An enumeration channel
+            #[fprime_telemetry(offset = 0x0)]
+            pub fn ChoiceCh(
+                &self,
+            ) -> (crate::Dict::Ref::Choice, crate::Dict::Fw::TimeValue) {}
+            /// An array channel
+            #[fprime_telemetry(offset = 0x1)]
+            pub fn ChoicesCh(
+                &self,
+            ) -> (crate::Dict::Ref::ManyChoices, crate::Dict::Fw::TimeValue) {}
+            /// A string channel
+            #[fprime_telemetry(offset = 0x2)]
+            pub fn NameCh(&self) -> (crate::String<40>, crate::Dict::Fw::TimeValue) {}
+            /// A structure channel
+            #[fprime_telemetry(offset = 0x9)]
+            pub fn ScalarStructCh(
+                &self,
+            ) -> (crate::Dict::Ref::ScalarStruct, crate::Dict::Fw::TimeValue) {}
+            /// A u8 channel
+            #[fprime_telemetry(offset = 0xA)]
+            pub fn ScalarU8Ch(&self) -> (u8, crate::Dict::Fw::TimeValue) {}
+            /// A u16 channel
+            #[fprime_telemetry(offset = 0xB)]
+            pub fn ScalarU16Ch(&self) -> (u16, crate::Dict::Fw::TimeValue) {}
+            /// A u32 channel
+            #[fprime_telemetry(offset = 0xC)]
+            pub fn ScalarU32Ch(&self) -> (u32, crate::Dict::Fw::TimeValue) {}
+            /// A u64 channel
+            #[fprime_telemetry(offset = 0xD)]
+            pub fn ScalarU64Ch(&self) -> (u64, crate::Dict::Fw::TimeValue) {}
+            /// An i8 channel
+            #[fprime_telemetry(offset = 0xE)]
+            pub fn ScalarI8Ch(&self) -> (i8, crate::Dict::Fw::TimeValue) {}
+            /// An i16 channel
+            #[fprime_telemetry(offset = 0xF)]
+            pub fn ScalarI16Ch(&self) -> (i16, crate::Dict::Fw::TimeValue) {}
+            /// An i32 channel
+            #[fprime_telemetry(offset = 0x10)]
+            pub fn ScalarI32Ch(&self) -> (i32, crate::Dict::Fw::TimeValue) {}
+            /// An i64 channel
+            #[fprime_telemetry(offset = 0x11)]
+            pub fn ScalarI64Ch(&self) -> (i64, crate::Dict::Fw::TimeValue) {}
+            /// An f32 channel
+            #[fprime_telemetry(offset = 0x12)]
+            pub fn ScalarF32Ch(&self) -> (f32, crate::Dict::Fw::TimeValue) {}
+            /// An f64 channel
+            #[fprime_telemetry(offset = 0x13)]
+            pub fn ScalarF64Ch(&self) -> (f64, crate::Dict::Fw::TimeValue) {}
+        }
     }
-    pub struct CdhCore_events {}
-    impl CdhCore_events {
-        pub const DEFAULT: Self = Self {};
-        /// Events dropped, typed through an alias chain
-        #[fprime_telemetry(id = 0x1001000)]
-        pub fn EventsDropped(
-            &self,
-        ) -> (crate::Dict::FwSizeType, super::Dict::Fw::TimeValue) {}
+    pub mod Svc {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct CommandDispatcher {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl CommandDispatcher {
+            /// Commands dispatched
+            #[fprime_telemetry(offset = 0x0)]
+            pub fn CommandsDispatched(&self) -> (u32, crate::Dict::Fw::TimeValue) {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct EventManager {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl EventManager {
+            /// Events dropped, typed through an alias chain
+            #[fprime_telemetry(offset = 0x0)]
+            pub fn EventsDropped(
+                &self,
+            ) -> (crate::Dict::FwSizeType, crate::Dict::Fw::TimeValue) {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct Health {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl Health {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct WasmSequencer {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl WasmSequencer {
+            /// Sequences successfully completed
+            #[fprime_telemetry(offset = 0x2)]
+            pub fn SequencesSucceeded(&self) -> (u64, crate::Dict::Fw::TimeValue) {}
+            /// Sequences that failed to validate or execute
+            #[fprime_telemetry(offset = 0x3)]
+            pub fn SequencesFailed(&self) -> (u64, crate::Dict::Fw::TimeValue) {}
+        }
+        impl WasmSequencer {
+            /// Every instance in the topology, as the topology's own constants.
+            pub const INSTANCES: [Self; 2] = [
+                crate::Tlm::Ref.wasmSeq,
+                crate::Tlm::Ref.wasmSeq2,
+            ];
+            /// The engine running this sequence, or `None` when it is not one of
+            /// [`Self::INSTANCES`] — a module built against a different topology.
+            pub fn try_current() -> Option<Self> {
+                let base_id = fprime_core::engine_base_id();
+                Self::INSTANCES
+                    .into_iter()
+                    .find(|instance| instance.base_id as u64 == base_id)
+            }
+            /// The engine running this sequence.
+            ///
+            /// Fails the sequence with `PanicCode::UnknownEngine` if it is not one of
+            /// [`Self::INSTANCES`].
+            pub fn current() -> Self {
+                match Self::try_current() {
+                    Some(engine) => engine,
+                    None => fprime_core::panic(fprime_core::PanicCode::UnknownEngine),
+                }
+            }
+        }
     }
-    pub struct CdhCore {
-        pub cmdDisp: CdhCore_cmdDisp,
-        pub events: CdhCore_events,
+    pub struct CdhCore_Instances {
+        pub cmdDisp: crate::Tlm::Svc::CommandDispatcher,
+        pub events: crate::Tlm::Svc::EventManager,
+        pub health: crate::Tlm::Svc::Health,
     }
-    impl CdhCore {
-        pub const DEFAULT: Self = Self {
-            cmdDisp: CdhCore_cmdDisp::DEFAULT,
-            events: CdhCore_events::DEFAULT,
-        };
+    pub struct Ref_Instances {
+        pub SG1: crate::Tlm::Ref::SignalGen,
+        pub dpDemo: crate::Tlm::Ref::DpDemo,
+        pub recvBuffComp: crate::Tlm::Ref::RecvBuff,
+        pub typeDemo: crate::Tlm::Ref::TypeDemo,
+        pub wasmSeq: crate::Tlm::Svc::WasmSequencer,
+        pub wasmSeq2: crate::Tlm::Svc::WasmSequencer,
     }
-    pub struct Ref_typeDemo {}
-    impl Ref_typeDemo {
-        pub const DEFAULT: Self = Self {};
-        /// An enumeration channel
-        #[fprime_telemetry(id = 0x10005000)]
-        pub fn ChoiceCh(
-            &self,
-        ) -> (crate::Dict::Ref::Choice, super::Dict::Fw::TimeValue) {}
-        /// An array channel
-        #[fprime_telemetry(id = 0x10005001)]
-        pub fn ChoicesCh(
-            &self,
-        ) -> (crate::Dict::Ref::ManyChoices, super::Dict::Fw::TimeValue) {}
-        /// A string channel
-        #[fprime_telemetry(id = 0x10005002)]
-        pub fn NameCh(&self) -> (crate::String<40>, super::Dict::Fw::TimeValue) {}
-        /// A structure channel
-        #[fprime_telemetry(id = 0x10005009)]
-        pub fn ScalarStructCh(
-            &self,
-        ) -> (crate::Dict::Ref::ScalarStruct, super::Dict::Fw::TimeValue) {}
-        /// A u8 channel
-        #[fprime_telemetry(id = 0x1000500A)]
-        pub fn ScalarU8Ch(&self) -> (u8, super::Dict::Fw::TimeValue) {}
-        /// A u16 channel
-        #[fprime_telemetry(id = 0x1000500B)]
-        pub fn ScalarU16Ch(&self) -> (u16, super::Dict::Fw::TimeValue) {}
-        /// A u32 channel
-        #[fprime_telemetry(id = 0x1000500C)]
-        pub fn ScalarU32Ch(&self) -> (u32, super::Dict::Fw::TimeValue) {}
-        /// A u64 channel
-        #[fprime_telemetry(id = 0x1000500D)]
-        pub fn ScalarU64Ch(&self) -> (u64, super::Dict::Fw::TimeValue) {}
-        /// An i8 channel
-        #[fprime_telemetry(id = 0x1000500E)]
-        pub fn ScalarI8Ch(&self) -> (i8, super::Dict::Fw::TimeValue) {}
-        /// An i16 channel
-        #[fprime_telemetry(id = 0x1000500F)]
-        pub fn ScalarI16Ch(&self) -> (i16, super::Dict::Fw::TimeValue) {}
-        /// An i32 channel
-        #[fprime_telemetry(id = 0x10005010)]
-        pub fn ScalarI32Ch(&self) -> (i32, super::Dict::Fw::TimeValue) {}
-        /// An i64 channel
-        #[fprime_telemetry(id = 0x10005011)]
-        pub fn ScalarI64Ch(&self) -> (i64, super::Dict::Fw::TimeValue) {}
-        /// An f32 channel
-        #[fprime_telemetry(id = 0x10005012)]
-        pub fn ScalarF32Ch(&self) -> (f32, super::Dict::Fw::TimeValue) {}
-        /// An f64 channel
-        #[fprime_telemetry(id = 0x10005013)]
-        pub fn ScalarF64Ch(&self) -> (f64, super::Dict::Fw::TimeValue) {}
-    }
-    pub struct Ref {
-        pub typeDemo: Ref_typeDemo,
-    }
-    impl Ref {
-        pub const DEFAULT: Self = Self {
-            typeDemo: Ref_typeDemo::DEFAULT,
-        };
-    }
-    pub const CdhCore: CdhCore = CdhCore::DEFAULT;
-    pub const Ref: Ref = Ref::DEFAULT;
+    pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
+        cmdDisp: crate::Tlm::Svc::CommandDispatcher {
+            base_id: 0x1000000,
+        },
+        events: crate::Tlm::Svc::EventManager {
+            base_id: 0x1001000,
+        },
+        health: crate::Tlm::Svc::Health {
+            base_id: 0x1002000,
+        },
+    };
+    pub const Ref: Ref_Instances = Ref_Instances {
+        SG1: crate::Tlm::Ref::SignalGen {
+            base_id: 0x10011000,
+        },
+        dpDemo: crate::Tlm::Ref::DpDemo {
+            base_id: 0xA10,
+        },
+        recvBuffComp: crate::Tlm::Ref::RecvBuff {
+            base_id: 0x10022000,
+        },
+        typeDemo: crate::Tlm::Ref::TypeDemo {
+            base_id: 0x10005000,
+        },
+        wasmSeq: crate::Tlm::Svc::WasmSequencer {
+            base_id: 0x10007000,
+        },
+        wasmSeq2: crate::Tlm::Svc::WasmSequencer {
+            base_id: 0x10008000,
+        },
+    };
 }
 pub mod Prm {
     #[allow(unused_imports)]
     use fprime_core::*;
     #[allow(unused_imports)]
     use super::Dict::FwOpcodeType;
-    pub struct Ref_recvBuffComp {}
-    impl Ref_recvBuffComp {
-        pub const DEFAULT: Self = Self {};
-        /// A u32 parameter
-        #[fprime_parameter(id = 0x10022000)]
-        pub fn parameter1(&self) -> u32 {}
+    #[allow(unused_imports)]
+    use super::{__SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+    pub mod Ref {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct DpDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl DpDemo {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct RecvBuff {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl RecvBuff {
+            /// A u32 parameter
+            #[fprime_parameter(offset = 0x0)]
+            pub fn parameter1(&self) -> u32 {}
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct SignalGen {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl SignalGen {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct TypeDemo {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl TypeDemo {
+            /// An enumeration parameter
+            #[fprime_parameter(offset = 0x0)]
+            pub fn CHOICE_PRM(&self) -> crate::Dict::Ref::Choice {}
+        }
     }
-    pub struct Ref_typeDemo {}
-    impl Ref_typeDemo {
-        pub const DEFAULT: Self = Self {};
-        /// An enumeration parameter
-        #[fprime_parameter(id = 0x10005000)]
-        pub fn CHOICE_PRM(&self) -> crate::Dict::Ref::Choice {}
+    pub mod Svc {
+        #[allow(unused_imports)]
+        use fprime_core::*;
+        #[allow(unused_imports)]
+        use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct CommandDispatcher {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl CommandDispatcher {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct EventManager {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl EventManager {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct Health {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl Health {}
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct WasmSequencer {
+            pub(crate) base_id: crate::Dict::FwIdType,
+        }
+        impl WasmSequencer {
+            /// A u64 parameter
+            #[fprime_parameter(offset = 0x1)]
+            pub fn INSTRUCTION_FUEL(&self) -> u64 {}
+        }
+        impl WasmSequencer {
+            /// Every instance in the topology, as the topology's own constants.
+            pub const INSTANCES: [Self; 2] = [
+                crate::Prm::Ref.wasmSeq,
+                crate::Prm::Ref.wasmSeq2,
+            ];
+            /// The engine running this sequence, or `None` when it is not one of
+            /// [`Self::INSTANCES`] — a module built against a different topology.
+            pub fn try_current() -> Option<Self> {
+                let base_id = fprime_core::engine_base_id();
+                Self::INSTANCES
+                    .into_iter()
+                    .find(|instance| instance.base_id as u64 == base_id)
+            }
+            /// The engine running this sequence.
+            ///
+            /// Fails the sequence with `PanicCode::UnknownEngine` if it is not one of
+            /// [`Self::INSTANCES`].
+            pub fn current() -> Self {
+                match Self::try_current() {
+                    Some(engine) => engine,
+                    None => fprime_core::panic(fprime_core::PanicCode::UnknownEngine),
+                }
+            }
+        }
     }
-    pub struct Ref_wasmSeq {}
-    impl Ref_wasmSeq {
-        pub const DEFAULT: Self = Self {};
-        /// A u64 parameter
-        #[fprime_parameter(id = 0x10007001)]
-        pub fn INSTRUCTION_FUEL(&self) -> u64 {}
+    pub struct CdhCore_Instances {
+        pub cmdDisp: crate::Prm::Svc::CommandDispatcher,
+        pub events: crate::Prm::Svc::EventManager,
+        pub health: crate::Prm::Svc::Health,
     }
-    pub struct Ref {
-        pub recvBuffComp: Ref_recvBuffComp,
-        pub typeDemo: Ref_typeDemo,
-        pub wasmSeq: Ref_wasmSeq,
+    pub struct Ref_Instances {
+        pub SG1: crate::Prm::Ref::SignalGen,
+        pub dpDemo: crate::Prm::Ref::DpDemo,
+        pub recvBuffComp: crate::Prm::Ref::RecvBuff,
+        pub typeDemo: crate::Prm::Ref::TypeDemo,
+        pub wasmSeq: crate::Prm::Svc::WasmSequencer,
+        pub wasmSeq2: crate::Prm::Svc::WasmSequencer,
     }
-    impl Ref {
-        pub const DEFAULT: Self = Self {
-            recvBuffComp: Ref_recvBuffComp::DEFAULT,
-            typeDemo: Ref_typeDemo::DEFAULT,
-            wasmSeq: Ref_wasmSeq::DEFAULT,
-        };
-    }
-    pub const Ref: Ref = Ref::DEFAULT;
+    pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
+        cmdDisp: crate::Prm::Svc::CommandDispatcher {
+            base_id: 0x1000000,
+        },
+        events: crate::Prm::Svc::EventManager {
+            base_id: 0x1001000,
+        },
+        health: crate::Prm::Svc::Health {
+            base_id: 0x1002000,
+        },
+    };
+    pub const Ref: Ref_Instances = Ref_Instances {
+        SG1: crate::Prm::Ref::SignalGen {
+            base_id: 0x10011000,
+        },
+        dpDemo: crate::Prm::Ref::DpDemo {
+            base_id: 0xA10,
+        },
+        recvBuffComp: crate::Prm::Ref::RecvBuff {
+            base_id: 0x10022000,
+        },
+        typeDemo: crate::Prm::Ref::TypeDemo {
+            base_id: 0x10005000,
+        },
+        wasmSeq: crate::Prm::Svc::WasmSequencer {
+            base_id: 0x10007000,
+        },
+        wasmSeq2: crate::Prm::Svc::WasmSequencer {
+            base_id: 0x10008000,
+        },
+    };
 }
 pub mod Konst {
     #[allow(unused_imports)]
@@ -1402,6 +1695,91 @@ pub mod Konst {
                 let mut __buf = [0u8; N];
                 let mut __offset = put_u32(&mut __buf, 0, 268464130);
                 __offset = put_str(&mut __buf, __offset, fileName, 240, 2);
+                assert!(__offset == N);
+                __buf
+            }
+            /// Wire size of this command with these arguments.
+            #[allow(unused_variables)]
+            pub const fn PAUSE__size() -> usize {
+                4
+            }
+            /// The encoded `Fw::ComBuffer` for this command with these arguments.
+            ///
+            /// `N` must be what the matching `__size` returned; the assertion is
+            /// proven during const evaluation, so a mismatch is a compile error and
+            /// costs nothing at runtime.
+            pub const fn PAUSE__encode<const N: usize>() -> [u8; N] {
+                let mut __buf = [0u8; N];
+                let __offset = put_u32(&mut __buf, 0, 268464133);
+                assert!(__offset == N);
+                __buf
+            }
+            /// Wire size of this command with these arguments.
+            #[allow(unused_variables)]
+            pub const fn CONTINUE__size() -> usize {
+                4
+            }
+            /// The encoded `Fw::ComBuffer` for this command with these arguments.
+            ///
+            /// `N` must be what the matching `__size` returned; the assertion is
+            /// proven during const evaluation, so a mismatch is a compile error and
+            /// costs nothing at runtime.
+            pub const fn CONTINUE__encode<const N: usize>() -> [u8; N] {
+                let mut __buf = [0u8; N];
+                let __offset = put_u32(&mut __buf, 0, 268464134);
+                assert!(__offset == N);
+                __buf
+            }
+        }
+        pub mod wasmSeq2 {
+            #[allow(unused_imports)]
+            use fprime_core::*;
+            /// Wire size of this command with these arguments.
+            #[allow(unused_variables)]
+            pub const fn LOAD__size(fileName: &str) -> usize {
+                4 + str_len(fileName, 240, 2)
+            }
+            /// The encoded `Fw::ComBuffer` for this command with these arguments.
+            ///
+            /// `N` must be what the matching `__size` returned; the assertion is
+            /// proven during const evaluation, so a mismatch is a compile error and
+            /// costs nothing at runtime.
+            pub const fn LOAD__encode<const N: usize>(fileName: &str) -> [u8; N] {
+                let mut __buf = [0u8; N];
+                let mut __offset = put_u32(&mut __buf, 0, 268468226);
+                __offset = put_str(&mut __buf, __offset, fileName, 240, 2);
+                assert!(__offset == N);
+                __buf
+            }
+            /// Wire size of this command with these arguments.
+            #[allow(unused_variables)]
+            pub const fn PAUSE__size() -> usize {
+                4
+            }
+            /// The encoded `Fw::ComBuffer` for this command with these arguments.
+            ///
+            /// `N` must be what the matching `__size` returned; the assertion is
+            /// proven during const evaluation, so a mismatch is a compile error and
+            /// costs nothing at runtime.
+            pub const fn PAUSE__encode<const N: usize>() -> [u8; N] {
+                let mut __buf = [0u8; N];
+                let __offset = put_u32(&mut __buf, 0, 268468229);
+                assert!(__offset == N);
+                __buf
+            }
+            /// Wire size of this command with these arguments.
+            #[allow(unused_variables)]
+            pub const fn CONTINUE__size() -> usize {
+                4
+            }
+            /// The encoded `Fw::ComBuffer` for this command with these arguments.
+            ///
+            /// `N` must be what the matching `__size` returned; the assertion is
+            /// proven during const evaluation, so a mismatch is a compile error and
+            /// costs nothing at runtime.
+            pub const fn CONTINUE__encode<const N: usize>() -> [u8; N] {
+                let mut __buf = [0u8; N];
+                let __offset = put_u32(&mut __buf, 0, 268468230);
                 assert!(__offset == N);
                 __buf
             }

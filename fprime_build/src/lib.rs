@@ -6,6 +6,7 @@ use std::path::Path;
 use std::{env, fs};
 
 mod commands;
+mod components;
 mod constants;
 mod desc;
 mod konst;
@@ -108,13 +109,22 @@ pub(crate) fn generate_to_file<W: ?Sized + Write>(
         prms.push(Definition { qualifier, tokens });
     }
 
+    // A dictionary that says which component each instance is gets one struct per component
+    // in each tree, every item an offset from an instance's base ID; one without, a struct
+    // per instance with each ID written out.
+    use fprime_dictionary::naming::Namespace;
+    let tree = |kind: Namespace, per_instance: Vec<Definition>| {
+        components::tree(dict, kind)
+            .unwrap_or_else(|| CodeTree::from(per_instance).struct_nesting(kind.module()))
+    };
+
     let tokens: TokenStream = util::global_helpers(dict)
         .into_iter()
         .chain(response_check)
         .chain(Into::<CodeTree>::into(definitions).module_nesting("Dict"))
-        .chain(Into::<CodeTree>::into(cmds).struct_nesting("Cmd"))
-        .chain(Into::<CodeTree>::into(tlms).struct_nesting("Tlm"))
-        .chain(Into::<CodeTree>::into(prms).struct_nesting("Prm"))
+        .chain(tree(Namespace::Cmd, cmds))
+        .chain(tree(Namespace::Tlm, tlms))
+        .chain(tree(Namespace::Prm, prms))
         .chain(Into::<CodeTree>::into(konsts).module_nesting("Konst"))
         .collect();
 
@@ -125,7 +135,7 @@ pub(crate) fn generate_to_file<W: ?Sized + Write>(
     writer.flush().expect("failed to flush file")
 }
 
-/// The `Desc` tree: one `const` per dictionary point, for `#[fprime_test]` to resolve against,
+/// The `Desc` tree: one `const` per dictionary item, for `#[fprime_test]` to resolve against,
 /// under `Desc::Cmd`, `Desc::Tlm` and `Desc::Prm` as the flight API's `Cmd`, `Tlm` and `Prm`.
 pub(crate) fn generate_descriptors_to_file<W: ?Sized + Write>(
     dict: &fprime_dictionary::Dictionary,
@@ -150,7 +160,8 @@ pub(crate) fn generate_descriptors_to_file<W: ?Sized + Write>(
     }
 
     let descs: CodeTree = descs.into();
-    let tokens = descs.module_nesting("Desc");
+    let mut tokens = descs.module_nesting("Desc");
+    tokens.extend(components::engine_ids(dict));
 
     writer
         .write_all(render_tokens(tokens).as_bytes())

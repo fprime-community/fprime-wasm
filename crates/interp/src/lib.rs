@@ -19,7 +19,7 @@ pub const GROW_PAGES: usize = 8;
 /// would raise it, so the pool has to refuse.
 pub const HUNGRY_PAGES: usize = 100_000;
 
-// For the tests, which name dictionary points but do not build for Wasm.
+// For the tests, which name dictionary items but do not build for Wasm.
 #[cfg(not(target_family = "wasm"))]
 include!(concat!(env!("OUT_DIR"), "/descriptors.rs"));
 

@@ -69,7 +69,14 @@ fn flight_api_has_no_descriptors() {
     generate_to_file(&dict, &mut buf);
     let flight = String::from_utf8(buf.into_inner().expect("bytes")).expect("utf8");
 
-    for forbidden in ["pub mod Desc", "desc::Chan", "desc::Prm", "desc::CmdDesc"] {
+    // `for u64`: a sequence must not read a sequencer instance's base ID.
+    for forbidden in [
+        "pub mod Desc",
+        "desc::Chan",
+        "desc::Prm",
+        "desc::CmdDesc",
+        "for u64",
+    ] {
         assert!(
             !flight.contains(forbidden),
             "the flight API contains `{forbidden}`, which belongs in descriptors.rs"
@@ -82,6 +89,7 @@ fn flight_api_has_no_descriptors() {
     let descriptors = String::from_utf8(buf.into_inner().expect("bytes")).expect("utf8");
     assert!(descriptors.contains("pub mod Desc"), "{descriptors:.200}");
     assert!(descriptors.contains("desc::Chan"));
+    assert!(descriptors.contains("for u64"));
 }
 
 /// A dictionary that exports `FW_SERIALIZE_TRUE_VALUE` keeps its own: no fallback beside it,

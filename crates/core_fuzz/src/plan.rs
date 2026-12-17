@@ -60,7 +60,7 @@ pub fn rust_type(type_name: &TypeName) -> String {
     }
 }
 
-/// `Tlm::A.b.C` for a point named `A.b.C` in the generated `namespace`.
+/// `Tlm::A.b.C` for an item named `A.b.C` in the generated `namespace`.
 pub fn accessor(namespace: &str, qualified_name: &str) -> String {
     let mut parts = qualified_name.split('.');
     let first = parts.next().expect("a qualified name has a first segment");

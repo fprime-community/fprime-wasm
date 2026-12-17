@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 /// A name where `*` matches any run of characters, `.` and `::` included — so `Ref.*`
-/// covers every point under `Ref`.
+/// covers every item under `Ref`.
 #[derive(Debug, Deserialize)]
 #[serde(transparent)]
 pub struct Glob(String);

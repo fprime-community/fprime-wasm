@@ -180,7 +180,7 @@ fn telemetry_channel() {
                 };
 
                 unsafe {
-                    telemetry(0x1000000, __time, __value)
+                    telemetry((0x1000000) as i64, __time, __value)
                 };
 
                 (
@@ -211,7 +211,7 @@ fn parameter() {
                 };
 
                 unsafe {
-                    parameter(0x10022000, &mut __value)
+                    parameter((0x10022000) as i64, &mut __value)
                 };
 
                 <crate::Dict::Ref::Choice as Serializable>::deserialize(&__value, crate::Wire)
@@ -251,6 +251,48 @@ fn rejects_channel_without_time() {
             quote! { pub fn CHANNEL(&self) -> u32 {} },
         ))
     )
+}
+
+/// On a component's struct the opcode is an offset from the receiver's base ID, so one
+/// accessor serves every instance.
+#[test]
+fn command_opcode_offsets_from_base_id() {
+    assert_expands(
+        command::command(
+            quote! { offset = 0x5 },
+            quote! {
+                pub fn PAUSE(&self) -> super::Dict::Fw::CmdResponse {}
+            },
+        ),
+        quote! {
+            pub fn PAUSE(&self) -> super::Dict::Fw::CmdResponse {
+                let __encoded = unsafe {
+                    let ptr = (&raw mut super::__SCRATCH) as *mut u8;
+                    let len = super::__SCRATCH_SIZE;
+
+                    core::slice::from_raw_parts_mut(ptr, len)
+                };
+
+                let mut __offset: usize = 0;
+                let __opcode: FwOpcodeType = self.base_id.wrapping_add(0x5);
+                __opcode.serialize_to(__encoded, &mut __offset, crate::Wire);
+
+                unsafe { ::fprime_core::command(__encoded.get_unchecked(0..__offset)) }
+            }
+        },
+    )
+}
+
+/// A typo in the key names the common form, not the one this accessor is not using.
+#[test]
+fn rejects_unknown_opcode_key() {
+    assert_eq!(
+        "expected `opcode`, found `offst`",
+        error(command::command(
+            quote! { offst = 0x5 },
+            quote! { pub fn PAUSE(&self) -> super::Dict::Fw::CmdResponse {} },
+        ))
+    );
 }
 
 #[test]
@@ -1076,7 +1118,7 @@ fn expansions_agree_up_to_the_cursor() {
         );
     }
 
-    // A chain segment, not an argument: the receiver, component or point name itself. These
+    // A chain segment, not an argument: the receiver, component or item name itself. These
     // only agree because the scan looks a name up by what has been typed so far.
     for (body, name, prefix) in [
         (
@@ -1109,7 +1151,7 @@ fn expansions_agree_up_to_the_cursor() {
             "filename",
             "file",
         ),
-        // A bare point, which has no `if false { .. }` copy of the author's tokens — so the
+        // A bare item, which has no `if false { .. }` copy of the author's tokens — so the
         // `Desc` path this emits is the only thing the cursor can land in.
         ("t.never_command(Ref.wasmSeq.LOAD);", "LOAD", "LO"),
         (

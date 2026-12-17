@@ -1,11 +1,11 @@
-use crate::signature::{id_argument, is_string, parse_stub};
+use crate::signature::{is_string, item_id, parse_stub};
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{FnArg, parse_quote_spanned};
 
 pub(crate) fn command(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let opcode = id_argument(attr, "opcode")?;
+    let opcode = item_id(attr, "opcode")?.expr();
     let stub = parse_stub(item)?;
 
     let attrs = &stub.attrs;

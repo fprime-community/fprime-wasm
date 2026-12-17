@@ -8,6 +8,39 @@ use proc_macro2::TokenStream;
 use syn::parse::{ParseStream, Parser};
 use syn::{GenericArgument, Ident, ItemFn, LitInt, PathArguments, ReturnType, Token, Type};
 
+/// A dictionary item's identifier as an accessor's attribute gives it.
+pub(crate) enum ItemId {
+    /// Written out, `<key> = 0x10007002`: an accessor on one instance.
+    Fixed(LitInt),
+    /// `offset = 0x2` from the receiver's `base_id`: an accessor on a component, shared by
+    /// every instance of it.
+    Offset(LitInt),
+}
+
+impl ItemId {
+    /// The identifier as an expression of the item's type, widened from `FwIdType`.
+    pub(crate) fn expr(&self) -> TokenStream {
+        match self {
+            ItemId::Fixed(id) => quote::quote! { #id },
+            // Wrapping, as F Prime's own `getIdBase() + id` is unsigned arithmetic.
+            ItemId::Offset(offset) => quote::quote! { self.base_id.wrapping_add(#offset) },
+        }
+    }
+}
+
+/// `<key> = <value>` or `offset = <value>`. The error names `key`, the common case.
+pub(crate) fn item_id(attr: TokenStream, key: &str) -> syn::Result<ItemId> {
+    let is_offset = matches!(
+        attr.clone().into_iter().next(),
+        Some(proc_macro2::TokenTree::Ident(ident)) if ident == "offset"
+    );
+
+    match is_offset {
+        true => id_argument(attr, "offset").map(ItemId::Offset),
+        false => id_argument(attr, key).map(ItemId::Fixed),
+    }
+}
+
 /// Parse a `#[fprime_*(<key> = 0x...)]` argument list into its literal.
 pub(crate) fn id_argument(attr: TokenStream, key: &str) -> syn::Result<LitInt> {
     if attr.is_empty() {

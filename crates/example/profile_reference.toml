@@ -39,7 +39,7 @@
 #
 # Each pattern is tried in order and the first whose `name` matches decides. `default`
 # decides when none does. In a glob, `*` matches any run of characters, `.` and `::`
-# included, so `Ref.*` is every point under `Ref`, and `*.PWR_*` is every `PWR_` command of
+# included, so `Ref.*` is every item under `Ref`, and `*.PWR_*` is every `PWR_` command of
 # every component. A name with no `*` matches only itself.
 #
 # Because the first match wins, put the exception before the glob it carves out of:
@@ -215,7 +215,7 @@ neg = "Allow"           # -x
 default = "Allow"
 
 # A method call: `receiver.name(..)`. Calls on a dictionary chain are told apart by the
-# namespace the chain starts in. Each is a selection by the point's dictionary name, which
+# namespace the chain starts in. Each is a selection by the item's dictionary name, which
 # is the chain with the namespace dropped:
 #
 #     Ref.power.PWR_OFF()           a command       "Ref.power.PWR_OFF"

@@ -822,6 +822,53 @@
       "annotation": "A string constant"
     }
   ],
+  "componentInstances": [
+    {
+      "name": "Ref.dpDemo",
+      "component": "Ref.DpDemo",
+      "baseId": 2576
+    },
+    {
+      "name": "CdhCore.cmdDisp",
+      "component": "Svc.CommandDispatcher",
+      "baseId": 16777216
+    },
+    {
+      "name": "CdhCore.events",
+      "component": "Svc.EventManager",
+      "baseId": 16781312
+    },
+    {
+      "name": "CdhCore.health",
+      "component": "Svc.Health",
+      "baseId": 16785408
+    },
+    {
+      "name": "Ref.typeDemo",
+      "component": "Ref.TypeDemo",
+      "baseId": 268455936
+    },
+    {
+      "name": "Ref.wasmSeq",
+      "component": "Svc.WasmSequencer",
+      "baseId": 268464128
+    },
+    {
+      "name": "Ref.wasmSeq2",
+      "component": "Svc.WasmSequencer",
+      "baseId": 268468224
+    },
+    {
+      "name": "Ref.SG1",
+      "component": "Ref.SignalGen",
+      "baseId": 268505088
+    },
+    {
+      "name": "Ref.recvBuffComp",
+      "component": "Ref.RecvBuff",
+      "baseId": 268574720
+    }
+  ],
   "commands": [
     {
       "name": "CdhCore.cmdDisp.CMD_NO_OP",
@@ -1042,6 +1089,56 @@
       ],
       "queueFullBehavior": "assert",
       "annotation": "Load a sequence"
+    },
+    {
+      "name": "Ref.wasmSeq.PAUSE",
+      "commandKind": "async",
+      "opcode": 268464133,
+      "formalParams": [],
+      "queueFullBehavior": "assert",
+      "annotation": "Pauses the execution of the sequencer, just before it is about to start spinning.\nThis simply pends a pause flag that will be taken before the sequence engine starts\nup again.\n\nThis command completes immediately"
+    },
+    {
+      "name": "Ref.wasmSeq.CONTINUE",
+      "commandKind": "async",
+      "opcode": 268464134,
+      "formalParams": [],
+      "queueFullBehavior": "assert",
+      "annotation": "Resume the sequence from a paused state"
+    },
+    {
+      "name": "Ref.wasmSeq2.LOAD",
+      "commandKind": "async",
+      "opcode": 268468226,
+      "formalParams": [
+        {
+          "name": "fileName",
+          "type": {
+            "name": "string",
+            "kind": "string",
+            "size": 240
+          },
+          "ref": false
+        }
+      ],
+      "queueFullBehavior": "assert",
+      "annotation": "Load a sequence"
+    },
+    {
+      "name": "Ref.wasmSeq2.PAUSE",
+      "commandKind": "async",
+      "opcode": 268468229,
+      "formalParams": [],
+      "queueFullBehavior": "assert",
+      "annotation": "Pauses the execution of the sequencer, just before it is about to start spinning.\nThis simply pends a pause flag that will be taken before the sequence engine starts\nup again.\n\nThis command completes immediately"
+    },
+    {
+      "name": "Ref.wasmSeq2.CONTINUE",
+      "commandKind": "async",
+      "opcode": 268468230,
+      "formalParams": [],
+      "queueFullBehavior": "assert",
+      "annotation": "Resume the sequence from a paused state"
     },
     {
       "name": "Ref.typeDemo.CHOICE",
@@ -1476,6 +1573,18 @@
       "annotation": "A u64 parameter"
     },
     {
+      "name": "Ref.wasmSeq2.INSTRUCTION_FUEL",
+      "type": {
+        "name": "U64",
+        "kind": "integer",
+        "size": 64,
+        "signed": false
+      },
+      "id": 268468225,
+      "default": 100000,
+      "annotation": "A u64 parameter"
+    },
+    {
       "name": "Ref.recvBuffComp.parameter1",
       "type": {
         "name": "U32",
@@ -1669,6 +1778,54 @@
       "id": 268455955,
       "telemetryUpdate": "always",
       "annotation": "An f64 channel"
+    },
+    {
+      "name": "Ref.wasmSeq.SequencesSucceeded",
+      "type": {
+        "name": "U64",
+        "kind": "integer",
+        "size": 64,
+        "signed": false
+      },
+      "id": 268464130,
+      "telemetryUpdate": "on change",
+      "annotation": "Sequences successfully completed"
+    },
+    {
+      "name": "Ref.wasmSeq.SequencesFailed",
+      "type": {
+        "name": "U64",
+        "kind": "integer",
+        "size": 64,
+        "signed": false
+      },
+      "id": 268464131,
+      "telemetryUpdate": "on change",
+      "annotation": "Sequences that failed to validate or execute"
+    },
+    {
+      "name": "Ref.wasmSeq2.SequencesSucceeded",
+      "type": {
+        "name": "U64",
+        "kind": "integer",
+        "size": 64,
+        "signed": false
+      },
+      "id": 268468226,
+      "telemetryUpdate": "on change",
+      "annotation": "Sequences successfully completed"
+    },
+    {
+      "name": "Ref.wasmSeq2.SequencesFailed",
+      "type": {
+        "name": "U64",
+        "kind": "integer",
+        "size": 64,
+        "signed": false
+      },
+      "id": 268468227,
+      "telemetryUpdate": "on change",
+      "annotation": "Sequences that failed to validate or execute"
     }
   ],
   "events": [

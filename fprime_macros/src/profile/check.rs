@@ -481,7 +481,7 @@ enum Namespace {
 }
 
 fn method_call_rule<'p>(rules: &'p MethodCall, call: &ExprMethodCall) -> &'p Rule {
-    match point(call) {
+    match dictionary_item(call) {
         Some((Namespace::Command, name)) => rules.commands.rule(&name),
         Some((Namespace::Telemetry, name)) => rules.telemetry.rule(&name),
         Some((Namespace::Parameter, name)) => rules.parameters.rule(&name),
@@ -489,10 +489,10 @@ fn method_call_rule<'p>(rules: &'p MethodCall, call: &ExprMethodCall) -> &'p Rul
     }
 }
 
-/// The dictionary point a call names and its dotted name, e.g. `Tlm::Ref.power.Volts()` is
+/// The dictionary item a call names and its dotted name, e.g. `Tlm::Ref.power.Volts()` is
 /// telemetry `Ref.power.Volts` — or `None` for a call that isn't on a dotted chain, like
 /// `x.pow(2)`.
-fn point(call: &ExprMethodCall) -> Option<(Namespace, String)> {
+fn dictionary_item(call: &ExprMethodCall) -> Option<(Namespace, String)> {
     let mut segments = vec![unraw(&call.method)];
     let mut receiver = &*call.receiver;
 
@@ -510,7 +510,7 @@ fn point(call: &ExprMethodCall) -> Option<(Namespace, String)> {
         }
     };
 
-    // A point is at least `Component.NAME`.
+    // An item is at least `Component.NAME`.
     if segments.len() < 2 {
         return None;
     }

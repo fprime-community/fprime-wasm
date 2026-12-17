@@ -34,6 +34,15 @@ pub fn derive_serializable(input: TokenStream) -> TokenStream {
 /// pub fn CMD_NO_OP_STRING(&self, arg1: crate::String<40>) -> super::Dict::Fw::CmdResponse {}
 /// ```
 ///
+/// On a component's struct, which every instance of it shares, the opcode is instead an
+/// offset from the receiver's `base_id`, as is the id of `#[fprime_telemetry]` and
+/// `#[fprime_parameter]`:
+///
+/// ```ignore
+/// #[fprime_command(offset = 0x5)]
+/// pub fn PAUSE(&self) -> super::Dict::Fw::CmdResponse {}
+/// ```
+///
 /// A `crate::String<N>` parameter is the wire type, not the calling convention:
 /// the caller passes a `&str` that is truncated to `N` bytes on the way out, behind
 /// an `FwSizeStoreType` length.

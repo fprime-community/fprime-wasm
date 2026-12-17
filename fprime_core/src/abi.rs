@@ -145,6 +145,12 @@ unsafe extern "C" {
         actual_size_ptr: u32,
         block_type: i32,
     ) -> i32;
+
+    /// The base ID of the `WasmSequencer` instance running this sequence: its
+    /// `getIdBase()`, an `FwIdType` widened to `i64` as `tlm` and `prm` take their IDs.
+    ///
+    /// returns: i64 (`FwIdType`)
+    pub(crate) unsafe fn base_id() -> i64;
 }
 
 /// Host-build stand-ins for the `fprime_v1` imports; every one aborts.
@@ -218,6 +224,10 @@ mod host {
         _block_type: i32,
     ) -> i32 {
         off_target("serial_recv")
+    }
+
+    pub(crate) unsafe fn base_id() -> i64 {
+        off_target("base_id")
     }
 }
 

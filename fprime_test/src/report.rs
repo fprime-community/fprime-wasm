@@ -309,21 +309,21 @@ fn waiting_on(calls: &[Call]) -> Option<i32> {
 }
 
 /// What the test fed the sequence.
-fn supplied(points: &[Supplied]) -> Option<String> {
-    if points.is_empty() {
+fn supplied(items: &[Supplied]) -> Option<String> {
+    if items.is_empty() {
         return None;
     }
-    let width = points.iter().map(|p| p.path.len()).max().unwrap_or(0);
+    let width = items.iter().map(|item| item.path.len()).max().unwrap_or(0);
     let mut out = vec!["what this test supplied".to_string()];
-    for point in points {
-        let reads = match point.reads {
+    for item in items {
+        let reads = match item.reads {
             1 => "read once".to_string(),
             n => format!("read {n} times"),
         };
         out.push(format!(
             "  {:<width$}  {:<18}  {reads}",
-            point.path,
-            point.shown,
+            item.path,
+            item.shown,
             width = width
         ));
     }

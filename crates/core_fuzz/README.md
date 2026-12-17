@@ -35,7 +35,7 @@ found anything.
 
 **Probes.** `crates/probes` builds five modules from the dictionary: `probe_serial` (one
 probe per primitive, a few strings, and every dictionary type), `probe_telemetry`,
-`probe_parameter`, `probe_command` (one per dictionary point) and `probe_time`. A probe reads
+`probe_parameter`, `probe_command` (one per dictionary item) and `probe_time`. A probe reads
 its index from serial port 4, reads a value through one part of the library, emits its
 `Debug` (and, where it has one, `Display`) text with `messagef!`, and echoes it back. The
 list and its order are in `src/plan.rs`, which the probes' build script includes too.

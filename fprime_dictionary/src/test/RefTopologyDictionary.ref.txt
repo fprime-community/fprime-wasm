@@ -1044,6 +1044,53 @@ Dictionary {
             ),
         },
     ],
+    component_instances: [
+        ComponentInstance {
+            name: "Ref.dpDemo",
+            component: "Ref.DpDemo",
+            base_id: 2576,
+        },
+        ComponentInstance {
+            name: "CdhCore.cmdDisp",
+            component: "Svc.CommandDispatcher",
+            base_id: 16777216,
+        },
+        ComponentInstance {
+            name: "CdhCore.events",
+            component: "Svc.EventManager",
+            base_id: 16781312,
+        },
+        ComponentInstance {
+            name: "CdhCore.health",
+            component: "Svc.Health",
+            base_id: 16785408,
+        },
+        ComponentInstance {
+            name: "Ref.typeDemo",
+            component: "Ref.TypeDemo",
+            base_id: 268455936,
+        },
+        ComponentInstance {
+            name: "Ref.wasmSeq",
+            component: "Svc.WasmSequencer",
+            base_id: 268464128,
+        },
+        ComponentInstance {
+            name: "Ref.wasmSeq2",
+            component: "Svc.WasmSequencer",
+            base_id: 268468224,
+        },
+        ComponentInstance {
+            name: "Ref.SG1",
+            component: "Ref.SignalGen",
+            base_id: 268505088,
+        },
+        ComponentInstance {
+            name: "Ref.recvBuffComp",
+            component: "Ref.RecvBuff",
+            base_id: 268574720,
+        },
+    ],
     commands: [
         Command {
             name: "CdhCore.cmdDisp.CMD_NO_OP",
@@ -1292,6 +1339,80 @@ Dictionary {
             ),
             annotation: Some(
                 "Load a sequence",
+            ),
+        },
+        Command {
+            name: "Ref.wasmSeq.PAUSE",
+            kind: Async,
+            opcode: 268464133,
+            formal_params: [],
+            priority: None,
+            queue_full_behavior: Some(
+                Assert,
+            ),
+            annotation: Some(
+                "Pauses the execution of the sequencer, just before it is about to start spinning.\nThis simply pends a pause flag that will be taken before the sequence engine starts\nup again.\n\nThis command completes immediately",
+            ),
+        },
+        Command {
+            name: "Ref.wasmSeq.CONTINUE",
+            kind: Async,
+            opcode: 268464134,
+            formal_params: [],
+            priority: None,
+            queue_full_behavior: Some(
+                Assert,
+            ),
+            annotation: Some(
+                "Resume the sequence from a paused state",
+            ),
+        },
+        Command {
+            name: "Ref.wasmSeq2.LOAD",
+            kind: Async,
+            opcode: 268468226,
+            formal_params: [
+                FormalParam {
+                    name: "fileName",
+                    type_name: String {
+                        size: 240,
+                    },
+                    is_ref: false,
+                    annotation: None,
+                },
+            ],
+            priority: None,
+            queue_full_behavior: Some(
+                Assert,
+            ),
+            annotation: Some(
+                "Load a sequence",
+            ),
+        },
+        Command {
+            name: "Ref.wasmSeq2.PAUSE",
+            kind: Async,
+            opcode: 268468229,
+            formal_params: [],
+            priority: None,
+            queue_full_behavior: Some(
+                Assert,
+            ),
+            annotation: Some(
+                "Pauses the execution of the sequencer, just before it is about to start spinning.\nThis simply pends a pause flag that will be taken before the sequence engine starts\nup again.\n\nThis command completes immediately",
+            ),
+        },
+        Command {
+            name: "Ref.wasmSeq2.CONTINUE",
+            kind: Async,
+            opcode: 268468230,
+            formal_params: [],
+            priority: None,
+            queue_full_behavior: Some(
+                Assert,
+            ),
+            annotation: Some(
+                "Resume the sequence from a paused state",
             ),
         },
         Command {
@@ -1785,6 +1906,21 @@ Dictionary {
             ),
         },
         Parameter {
+            name: "Ref.wasmSeq2.INSTRUCTION_FUEL",
+            type_name: Integer {
+                name: U64,
+            },
+            id: 268468225,
+            default: Some(
+                Integer(
+                    100000,
+                ),
+            ),
+            annotation: Some(
+                "A u64 parameter",
+            ),
+        },
+        Parameter {
             name: "Ref.recvBuffComp.parameter1",
             type_name: Integer {
                 name: U32,
@@ -1959,6 +2095,46 @@ Dictionary {
             id: 268455955,
             annotation: Some(
                 "An f64 channel",
+            ),
+        },
+        TelemetryChannel {
+            name: "Ref.wasmSeq.SequencesSucceeded",
+            type_name: Integer {
+                name: U64,
+            },
+            id: 268464130,
+            annotation: Some(
+                "Sequences successfully completed",
+            ),
+        },
+        TelemetryChannel {
+            name: "Ref.wasmSeq.SequencesFailed",
+            type_name: Integer {
+                name: U64,
+            },
+            id: 268464131,
+            annotation: Some(
+                "Sequences that failed to validate or execute",
+            ),
+        },
+        TelemetryChannel {
+            name: "Ref.wasmSeq2.SequencesSucceeded",
+            type_name: Integer {
+                name: U64,
+            },
+            id: 268468226,
+            annotation: Some(
+                "Sequences successfully completed",
+            ),
+        },
+        TelemetryChannel {
+            name: "Ref.wasmSeq2.SequencesFailed",
+            type_name: Integer {
+                name: U64,
+            },
+            id: 268468227,
+            annotation: Some(
+                "Sequences that failed to validate or execute",
             ),
         },
     ],
