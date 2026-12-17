@@ -27,6 +27,8 @@ pub enum PanicCode {
     TooLargeForPrefix = 10,
     /// A serialized bool was neither `FW_SERIALIZE_TRUE_VALUE` nor `FW_SERIALIZE_FALSE_VALUE`
     InvalidBool = 11,
+    /// The engine running the sequence is not an instance the dictionary lists
+    UnknownEngine = 12,
 }
 
 /// Exit the runtime due to a system/response failure

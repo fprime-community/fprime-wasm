@@ -288,6 +288,19 @@ pub struct TelemetryChannel {
     pub annotation: Option<String>,
 }
 
+/// One component instance in the topology, from the dictionary's `componentInstances`.
+///
+/// An item's ID or opcode is `base_id` plus the offset its component declares. Only the base
+/// ID gives that offset: an instance's lowest ID is not its base when its component leaves
+/// offset zero unused.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ComponentInstance {
+    pub name: String,
+    pub component: String,
+    pub base_id: u64,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dictionary {
@@ -295,6 +308,8 @@ pub struct Dictionary {
     #[serde(deserialize_with = "deserialize_type_definitions")]
     pub type_definitions: BTreeMap<String, TypeDefinition>,
     pub constants: Vec<Constant>,
+    #[serde(default)]
+    pub component_instances: Vec<ComponentInstance>,
     pub commands: Vec<Command>,
     pub parameters: Vec<Parameter>,
     pub telemetry_channels: Vec<TelemetryChannel>,

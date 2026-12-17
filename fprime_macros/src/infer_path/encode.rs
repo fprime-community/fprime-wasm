@@ -2,7 +2,7 @@
 
 use crate::infer_path::name::unraw;
 use crate::infer_path::scan::{Chain, Lower, Rewrite, arguments, scan};
-use crate::infer_path::symbols::{Point, Symbols};
+use crate::infer_path::symbols::{Item, Symbols};
 use fprime_dictionary::konst::{ENCODE_SUFFIX, SIZE_SUFFIX};
 use fprime_dictionary::naming::{konst_path, split_qualified_name, type_label};
 use fprime_dictionary::{Command, TypeDefinition, TypeName};
@@ -88,7 +88,7 @@ struct Encode<'a> {
 
 impl Lower for Encode<'_> {
     fn chain(&self, chain: &Chain<'_>) -> Rewrite {
-        let (Point::Command(command), Some(args)) = (&chain.point, &chain.args) else {
+        let (Item::Command(command), Some(args)) = (&chain.item, &chain.args) else {
             return Rewrite::Skip;
         };
 

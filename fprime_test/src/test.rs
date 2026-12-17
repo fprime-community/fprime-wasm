@@ -181,6 +181,17 @@ impl Test {
         self.plan.borrow_mut().give_args(args.to_vec());
         self
     }
+
+    /// The engine the sequence runs on: the base ID `fprime_v1.base_id` reports, which
+    /// a generated `Svc::WasmSequencer::current()` resolves to one of its instances.
+    ///
+    /// ```ignore
+    /// t.running_on(Ref.wasmSeq2.base_id);
+    /// ```
+    pub fn running_on(&self, base_id: impl Into<u64>) -> &Self {
+        self.plan.borrow_mut().give_base_id(base_id.into());
+        self
+    }
 }
 
 /// What the sequence must do.

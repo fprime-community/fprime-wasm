@@ -1,10 +1,10 @@
-use crate::signature::{id_argument, parse_stub, return_type};
+use crate::signature::{item_id, parse_stub, return_type};
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
 pub(crate) fn parameter(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let id = id_argument(attr, "id")?;
+    let id = item_id(attr, "id")?.expr();
     let stub = parse_stub(item)?;
     let value = return_type(&stub)?;
 
@@ -21,7 +21,7 @@ pub(crate) fn parameter(attr: TokenStream, item: TokenStream) -> syn::Result<Tok
             };
 
             unsafe {
-                parameter(#id, &mut __value)
+                parameter((#id) as i64, &mut __value)
             };
 
             <#value as Serializable>::deserialize(&__value, crate::Wire)

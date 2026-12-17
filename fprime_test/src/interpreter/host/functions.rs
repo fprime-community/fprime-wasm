@@ -1,4 +1,4 @@
-//! The twelve functions `WasmSequencer` registers, with [`crate::abi::FUNCTIONS`]'s
+//! The functions `WasmSequencer` registers, with [`crate::abi::FUNCTIONS`]'s
 //! signatures. Traps live in [`super::traps`]; recorded divergences in [`super::record`].
 
 use super::memory::{i32_at, i64_at, load, store, store_value, zero};
@@ -527,6 +527,19 @@ pub fn module(shared: &Ctx) -> HostModule {
                             ControlFlow::Continue(Some(Value::I32(abi::QUEUE_EMPTY)))
                         }
                     }
+                }
+            ),
+            host_function!(
+                shared,
+                "base_id",
+                |shared: &Ctx, _: &mut Engine, _: &[Value]| {
+                    let base_id = shared
+                        .ask(|script| script.base_id())
+                        .flatten()
+                        .unwrap_or(abi::DEFAULT_BASE_ID);
+                    shared.borrow_mut().push(Call::BaseId { base_id });
+                    // `FwIdType` is at most 32 bits, so this is never negative on board.
+                    ControlFlow::Continue(Some(Value::I64(base_id as i64)))
                 }
             ),
         ],

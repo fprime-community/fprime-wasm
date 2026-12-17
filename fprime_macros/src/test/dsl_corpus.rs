@@ -5,7 +5,7 @@
 //! `crates/example` and `crates/interp` are byte-identical or they are not. The
 //! `#[fprime_test]` half has neither — a descriptor expansion compiles into a host test
 //! binary, so there is nothing to checksum, and the bare-descriptor arm, both channel and
-//! parameter points, and most of the diagnostics had no test at all.
+//! parameter items, and most of the diagnostics had no test at all.
 //!
 //! So this captures both pipelines over one corpus and diffs the result. A checksum
 //! mismatch says "something moved"; a golden diff says what.
@@ -282,7 +282,7 @@ fn golden() -> String {
 
         // The same shape through the descriptor pass. A sequence body is not what an author
         // would write in a test, but running every shape through it is what reaches the
-        // bare-point arm, both channel and parameter points, and the `()` after a channel
+        // bare-item arm, both channel and parameter items, and the `()` after a channel
         // that `spanned_desc_path` names as a common mistake.
         let descriptor = test_body(&body).unwrap_or_else(|err| panic!("descriptor {name}: {err}"));
         out.push_str(&section("descriptor", &name, &descriptor));

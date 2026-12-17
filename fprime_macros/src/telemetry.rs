@@ -1,11 +1,11 @@
-use crate::signature::{id_argument, parse_stub, return_type};
+use crate::signature::{item_id, parse_stub, return_type};
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::Type;
 use syn::spanned::Spanned;
 
 pub(crate) fn telemetry(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let id = id_argument(attr, "id")?;
+    let id = item_id(attr, "id")?.expr();
     let stub = parse_stub(item)?;
 
     // A channel reads back as its value paired with the time it was last written
@@ -52,7 +52,7 @@ pub(crate) fn telemetry(attr: TokenStream, item: TokenStream) -> syn::Result<Tok
             };
 
             unsafe {
-                telemetry(#id, __time, __value)
+                telemetry((#id) as i64, __time, __value)
             };
 
             (

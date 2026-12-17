@@ -29,7 +29,7 @@
 //! * [`qualify`](mod@qualify) turns a bare name into a `crate::Dict::..` path — pass one of both.
 //! * [`encode`](mod@encode) folds a call whose arguments are all constants into its `Fw::ComBuffer` —
 //!   pass two of `#[fprime]`.
-//! * [`describe`](mod@describe) turns a point into the `Desc` descriptor a test matches on — pass two of
+//! * [`describe`](mod@describe) turns an item into the `Desc` descriptor a test matches on — pass two of
 //!   `#[fprime_test]`.
 
 mod describe;

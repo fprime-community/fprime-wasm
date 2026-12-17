@@ -96,10 +96,10 @@ pub fn responses(dict: &Dictionary) -> Option<(Qualifier, TokenStream)> {
     Some((vec!["Response".to_string()], quote! { #(#constants)* }))
 }
 
-/// The wire type of a dictionary point: the `Serializable` a descriptor is generic over,
-/// which is what writes the point's bytes and states their size.
+/// The wire type of a dictionary item: the `Serializable` a descriptor is generic over,
+/// which is what writes the item's bytes and states their size.
 ///
-/// A `string size N` point is a `String<N>`; a test still writes a bare `&str` for one,
+/// A `string size N` item is a `String<N>`; a test still writes a bare `&str` for one,
 /// which `fprime_core::desc::IntoWire` converts.
 fn wire_type(dict: &Dictionary, ty: &TypeName) -> TokenStream {
     if let TypeName::String { size } = dict.underlying_type(ty) {
@@ -175,13 +175,13 @@ mod tests {
         let wire = wire_type(&dict, &ty).to_string();
         assert!(
             wire.contains("String") && wire.contains("40"),
-            "a string point is a String<40>, got {wire}"
+            "a string item is a String<40>, got {wire}"
         );
     }
 
-    /// Every other point is its own Rust type, with no conversion in the way.
+    /// Every other item is its own Rust type, with no conversion in the way.
     #[test]
-    fn scalar_point_is_its_own_type() {
+    fn scalar_item_is_its_own_type() {
         let dict = dictionary();
         let wire = wire_type(
             &dict,

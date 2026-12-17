@@ -33,11 +33,16 @@ pub const FUNCTIONS: &[Function] = &[
     Function { name: "asleep", params: "I", returns: "" },
     Function { name: "serial_send", params: "iii", returns: "" },
     Function { name: "serial_recv", params: "iiiii", returns: "i" },
+    Function { name: "base_id", params: "", returns: "I" },
 ];
 
 pub fn function(name: &str) -> Option<&'static Function> {
     FUNCTIONS.iter().find(|f| f.name == name)
 }
+
+/// The engine an unscripted run reports from `base_id`: no dictionary instance, so a
+/// sequence that asks which engine it is on must be told, by `Test::running_on`.
+pub const DEFAULT_BASE_ID: u64 = 0;
 
 /// `Fw::CmdResponse::OK`. `FailMode::Verified` panics the guest on anything else, so
 /// a nominal dry run has to return this.

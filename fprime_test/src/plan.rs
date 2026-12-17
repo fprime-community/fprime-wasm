@@ -7,7 +7,7 @@ use crate::interpreter::{Call, Outcome, Script};
 use crate::step::{Effect, Matcher, Step};
 use std::collections::BTreeMap;
 
-/// Successive values for one point, the last repeating.
+/// Successive values for one item, the last repeating.
 #[derive(Debug, Clone)]
 struct Queue {
     values: Vec<Vec<u8>>,
@@ -28,7 +28,7 @@ impl Queue {
         Some(self.values[index].clone())
     }
 
-    /// How many times this point was read, for the "what this test supplied" block.
+    /// How many times this item was read, for the "what this test supplied" block.
     fn reads(&self) -> usize {
         self.taken
     }
@@ -72,7 +72,7 @@ impl Expected {
     }
 }
 
-/// A supplied point, for the "what this test supplied" block of a failure message.
+/// A supplied item, for the "what this test supplied" block of a failure message.
 #[derive(Debug, Clone)]
 pub(crate) struct Supplied {
     pub path: &'static str,
@@ -92,7 +92,7 @@ pub(crate) struct Context {
     cursor: usize,
     telemetry: BTreeMap<i64, Queue>,
     parameters: BTreeMap<i64, Queue>,
-    /// What each point was supplied as, in declaration order, for the report.
+    /// What each item was supplied as, in declaration order, for the report.
     supplied: Vec<(i64, Supplied)>,
     /// Advanced by the guest's own sleeps, and reported to `time`.
     clock_us: u64,
@@ -108,6 +108,8 @@ pub(crate) struct Context {
     serial_taken: BTreeMap<i32, usize>,
     /// Arguments the sequence was invoked with.
     args: Option<Vec<u8>>,
+    /// The base ID of the engine the sequence runs on.
+    base_id: Option<u64>,
 
     /// Stop the run once every listed step has matched — for a sequence that never parks on
     /// its own.
@@ -154,6 +156,10 @@ impl Context {
         self.args = Some(args);
     }
 
+    pub(crate) fn give_base_id(&mut self, base_id: u64) {
+        self.base_id = Some(base_id);
+    }
+
     /// How many messages were queued on `port`, and how many the sequence took.
     pub(crate) fn serial_traffic(&self, port: i32) -> (usize, usize) {
         (
@@ -162,7 +168,7 @@ impl Context {
         )
     }
 
-    /// What each point was supplied as, with the read counts filled in from the run.
+    /// What each item was supplied as, with the read counts filled in from the run.
     pub(crate) fn supplied(&self) -> Vec<Supplied> {
         self.supplied
             .iter()
@@ -293,6 +299,14 @@ impl Script for Context {
             len: data.len() as u32,
             payload: data.to_vec(),
         });
+    }
+
+    fn base_id(&mut self) -> Option<u64> {
+        let base_id = self.base_id;
+        self.advance(&Call::BaseId {
+            base_id: base_id.unwrap_or(crate::abi::DEFAULT_BASE_ID),
+        });
+        base_id
     }
 
     fn args(&mut self) -> Option<Vec<u8>> {

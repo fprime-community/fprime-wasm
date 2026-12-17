@@ -31,6 +31,7 @@ pub fn describe_call(call: &interpreter::Call, dictionary: Option<&Dictionary>) 
             format!("args -> {written} of {capacity} bytes")
         }
         Call::Time { len } => format!("time -> {len} bytes"),
+        Call::BaseId { base_id } => format!("base_id -> {base_id:#x}"),
         Call::Telemetry {
             id,
             value_len,

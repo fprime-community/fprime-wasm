@@ -2,7 +2,7 @@
 
 use crate::infer_path::name::{declared_in, unraw, written_path};
 use crate::infer_path::scan::{Chain, Lower, Rewrite, arguments, scan};
-use crate::infer_path::symbols::{Point, Symbols};
+use crate::infer_path::symbols::{Item, Symbols};
 use fprime_dictionary::naming::{definition_path, definition_path_with_name};
 use fprime_dictionary::{Command, TypeDefinition, TypeName};
 use proc_macro2::{Group, TokenStream, TokenTree};
@@ -67,7 +67,7 @@ impl Lower for Qualify<'_> {
     fn chain(&self, chain: &Chain<'_>) -> Rewrite {
         // Only a command call has arguments to qualify. Skipping anything else still walks
         // it, so a command nested inside is found.
-        let (Point::Command(command), Some(args)) = (&chain.point, &chain.args) else {
+        let (Item::Command(command), Some(args)) = (&chain.item, &chain.args) else {
             return Rewrite::Skip;
         };
 

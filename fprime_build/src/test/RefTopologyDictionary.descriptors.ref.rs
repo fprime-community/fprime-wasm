@@ -178,6 +178,43 @@ pub mod Desc {
                     opcode: 0x10007002 as u32,
                     path: "Ref.wasmSeq.LOAD",
                 };
+                /// Pauses the execution of the sequencer, just before it is about to start spinning.
+                /// This simply pends a pause flag that will be taken before the sequence engine starts
+                /// up again.
+                ///
+                /// This command completes immediately
+                pub const PAUSE: fprime_core::desc::CmdDesc = fprime_core::desc::CmdDesc {
+                    opcode: 0x10007005 as u32,
+                    path: "Ref.wasmSeq.PAUSE",
+                };
+                /// Resume the sequence from a paused state
+                pub const CONTINUE: fprime_core::desc::CmdDesc = fprime_core::desc::CmdDesc {
+                    opcode: 0x10007006 as u32,
+                    path: "Ref.wasmSeq.CONTINUE",
+                };
+            }
+            pub mod wasmSeq2 {
+                #[allow(unused_imports)]
+                use fprime_core::*;
+                /// Load a sequence
+                pub const LOAD: fprime_core::desc::CmdDesc = fprime_core::desc::CmdDesc {
+                    opcode: 0x10008002 as u32,
+                    path: "Ref.wasmSeq2.LOAD",
+                };
+                /// Pauses the execution of the sequencer, just before it is about to start spinning.
+                /// This simply pends a pause flag that will be taken before the sequence engine starts
+                /// up again.
+                ///
+                /// This command completes immediately
+                pub const PAUSE: fprime_core::desc::CmdDesc = fprime_core::desc::CmdDesc {
+                    opcode: 0x10008005 as u32,
+                    path: "Ref.wasmSeq2.PAUSE",
+                };
+                /// Resume the sequence from a paused state
+                pub const CONTINUE: fprime_core::desc::CmdDesc = fprime_core::desc::CmdDesc {
+                    opcode: 0x10008006 as u32,
+                    path: "Ref.wasmSeq2.CONTINUE",
+                };
             }
         }
     }
@@ -214,6 +251,16 @@ pub mod Desc {
                 pub const INSTRUCTION_FUEL: fprime_core::desc::Prm<u64> = fprime_core::desc::Prm::new(
                     0x10007001 as i64,
                     "Ref.wasmSeq.INSTRUCTION_FUEL",
+                    "U64",
+                );
+            }
+            pub mod wasmSeq2 {
+                #[allow(unused_imports)]
+                use fprime_core::*;
+                /// A u64 parameter
+                pub const INSTRUCTION_FUEL: fprime_core::desc::Prm<u64> = fprime_core::desc::Prm::new(
+                    0x10008001 as i64,
+                    "Ref.wasmSeq2.INSTRUCTION_FUEL",
                     "U64",
                 );
             }
@@ -369,6 +416,38 @@ pub mod Desc {
                     0x10005013 as i64,
                     "Ref.typeDemo.ScalarF64Ch",
                     "F64",
+                );
+            }
+            pub mod wasmSeq {
+                #[allow(unused_imports)]
+                use fprime_core::*;
+                /// Sequences successfully completed
+                pub const SequencesSucceeded: fprime_core::desc::Chan<u64> = fprime_core::desc::Chan::new(
+                    0x10007002 as i64,
+                    "Ref.wasmSeq.SequencesSucceeded",
+                    "U64",
+                );
+                /// Sequences that failed to validate or execute
+                pub const SequencesFailed: fprime_core::desc::Chan<u64> = fprime_core::desc::Chan::new(
+                    0x10007003 as i64,
+                    "Ref.wasmSeq.SequencesFailed",
+                    "U64",
+                );
+            }
+            pub mod wasmSeq2 {
+                #[allow(unused_imports)]
+                use fprime_core::*;
+                /// Sequences successfully completed
+                pub const SequencesSucceeded: fprime_core::desc::Chan<u64> = fprime_core::desc::Chan::new(
+                    0x10008002 as i64,
+                    "Ref.wasmSeq2.SequencesSucceeded",
+                    "U64",
+                );
+                /// Sequences that failed to validate or execute
+                pub const SequencesFailed: fprime_core::desc::Chan<u64> = fprime_core::desc::Chan::new(
+                    0x10008003 as i64,
+                    "Ref.wasmSeq2.SequencesFailed",
+                    "U64",
                 );
             }
         }

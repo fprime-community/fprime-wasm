@@ -64,7 +64,7 @@ pub fn definition_path_with_name(qualified_name: &str, name: Ident) -> TokenStre
     quote! { crate::Dict::#(#modules::)*#name }
 }
 
-/// Which of the flight API's `Cmd`, `Tlm` and `Prm` trees a dictionary point is in. The
+/// Which of the flight API's `Cmd`, `Tlm` and `Prm` trees a dictionary item is in. The
 /// `Desc` tree mirrors them, so a command, channel and parameter may share a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Namespace {

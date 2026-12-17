@@ -1,4 +1,4 @@
-//! Generated `Desc` consts: one per dictionary point, for tests to name.
+//! Generated `Desc` consts: one per dictionary item, for tests to name.
 
 use example::Desc;
 use fprime_core::Serializable;
@@ -54,7 +54,7 @@ fn string_channel_takes_str() {
     assert_eq!(wire(chan, ""), vec![0x00, 0x00]);
 }
 
-/// More than the point holds is truncated to the cap, as assigning an `Fw::String` is —
+/// More than the item holds is truncated to the cap, as assigning an `Fw::String` is —
 /// never a panic in the middle of a test run.
 #[test]
 fn string_channel_truncates_to_the_dictionary_cap() {

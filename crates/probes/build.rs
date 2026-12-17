@@ -1,4 +1,4 @@
-//! Generates the dictionary, then one probe function per point in `core_fuzz`'s plan.
+//! Generates the dictionary, then one probe function per item in `core_fuzz`'s plan.
 
 #[path = "../core_fuzz/src/plan.rs"]
 mod plan;

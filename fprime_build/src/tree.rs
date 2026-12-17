@@ -83,6 +83,31 @@ impl CodeTree {
         }
     }
 
+    /// The modules alone, each opening with `prelude`, for a caller that writes the root.
+    pub fn modules_with(self, prelude: &TokenStream) -> TokenStream {
+        let modules = self.modules.into_iter().map(|(q, g)| {
+            let mod_name = str_to_ident(&q);
+            let leafs = &g.leafs;
+            let inner = CodeTree {
+                leafs: vec![],
+                modules: g.modules,
+            }
+            .modules_with(prelude);
+            quote! {
+                pub mod #mod_name {
+                    #prelude
+                    #(#leafs)*
+                    #inner
+                }
+            }
+        });
+        let leafs = self.leafs;
+        quote! {
+            #(#leafs)*
+            #(#modules)*
+        }
+    }
+
     pub fn module_nesting(self, root: &str) -> TokenStream {
         let inner = self.module_nesting_impl();
         let root = str_to_ident(root);

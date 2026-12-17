@@ -61,6 +61,11 @@ pub trait Script {
         None
     }
 
+    /// The base ID of the engine the sequence runs on; `None` is [`crate::abi::DEFAULT_BASE_ID`].
+    fn base_id(&mut self) -> Option<u64> {
+        None
+    }
+
     /// Whether the run should stop now, ending it as
     /// [`Outcome::Suspended`](super::super::Outcome).
     /// For a sequence that never blocks on its own.
