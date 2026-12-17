@@ -207,13 +207,7 @@ fn component(kind: Namespace, component: &Component<'_>) -> (Qualifier, TokenStr
     });
 
     let current = (component.name == SEQUENCER).then(|| current(kind, component));
-    let doc = format!(
-        " An instance of `{}`: its base ID, from which each item's ID is an offset.",
-        component.name
-    );
-
     let tokens = quote! {
-        #[doc = #doc]
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct #name {
             pub base_id: crate::Dict::FwIdType,
@@ -310,12 +304,8 @@ impl<'a> Scope<'a> {
         for (name, instance) in &self.instances {
             let component = struct_path(kind, &instance.component);
             let base = hex_literal(instance.base_id);
-            let doc = format!(
-                " `{}`, an instance of `{}`.",
-                instance.name, instance.component
-            );
             let name = str_to_ident(name);
-            fields.push(quote! { #[doc = #doc] pub #name: #component, });
+            fields.push(quote! { pub #name: #component, });
             values.push(quote! { #name: #component { base_id: #base }, });
         }
 

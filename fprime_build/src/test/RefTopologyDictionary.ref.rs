@@ -264,7 +264,6 @@ pub mod Cmd {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Ref.DpDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
             pub base_id: crate::Dict::FwIdType,
@@ -291,13 +290,11 @@ pub mod Cmd {
                 proc: crate::Dict::Fw::DpCfg::ProcType,
             ) -> fprime_core::CmdResponse {}
         }
-        /// An instance of `Ref.RecvBuff`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
             pub base_id: crate::Dict::FwIdType,
         }
         impl RecvBuff {}
-        /// An instance of `Ref.SignalGen`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
             pub base_id: crate::Dict::FwIdType,
@@ -316,7 +313,6 @@ pub mod Cmd {
                 priority: u32,
             ) -> fprime_core::CmdResponse {}
         }
-        /// An instance of `Ref.TypeDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
             pub base_id: crate::Dict::FwIdType,
@@ -498,7 +494,6 @@ pub mod Cmd {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Svc.CommandDispatcher`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
             pub base_id: crate::Dict::FwIdType,
@@ -528,7 +523,6 @@ pub mod Cmd {
                 arg3: u8,
             ) -> fprime_core::CmdResponse {}
         }
-        /// An instance of `Svc.EventManager`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
             pub base_id: crate::Dict::FwIdType,
@@ -545,7 +539,6 @@ pub mod Cmd {
                 filterEnabled: crate::Dict::Svc::EventManager::Enabled,
             ) -> fprime_core::CmdResponse {}
         }
-        /// An instance of `Svc.Health`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
             pub base_id: crate::Dict::FwIdType,
@@ -562,7 +555,6 @@ pub mod Cmd {
                 enable: crate::Dict::Fw::Enabled,
             ) -> fprime_core::CmdResponse {}
         }
-        /// An instance of `Svc.WasmSequencer`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
             pub base_id: crate::Dict::FwIdType,
@@ -614,25 +606,16 @@ pub mod Cmd {
         }
     }
     pub struct CdhCore_Instances {
-        /// `CdhCore.cmdDisp`, an instance of `Svc.CommandDispatcher`.
         pub cmdDisp: crate::Cmd::Svc::CommandDispatcher,
-        /// `CdhCore.events`, an instance of `Svc.EventManager`.
         pub events: crate::Cmd::Svc::EventManager,
-        /// `CdhCore.health`, an instance of `Svc.Health`.
         pub health: crate::Cmd::Svc::Health,
     }
     pub struct Ref_Instances {
-        /// `Ref.SG1`, an instance of `Ref.SignalGen`.
         pub SG1: crate::Cmd::Ref::SignalGen,
-        /// `Ref.dpDemo`, an instance of `Ref.DpDemo`.
         pub dpDemo: crate::Cmd::Ref::DpDemo,
-        /// `Ref.recvBuffComp`, an instance of `Ref.RecvBuff`.
         pub recvBuffComp: crate::Cmd::Ref::RecvBuff,
-        /// `Ref.typeDemo`, an instance of `Ref.TypeDemo`.
         pub typeDemo: crate::Cmd::Ref::TypeDemo,
-        /// `Ref.wasmSeq`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq: crate::Cmd::Svc::WasmSequencer,
-        /// `Ref.wasmSeq2`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq2: crate::Cmd::Svc::WasmSequencer,
     }
     pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
@@ -679,25 +662,21 @@ pub mod Tlm {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Ref.DpDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
             pub base_id: crate::Dict::FwIdType,
         }
         impl DpDemo {}
-        /// An instance of `Ref.RecvBuff`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
             pub base_id: crate::Dict::FwIdType,
         }
         impl RecvBuff {}
-        /// An instance of `Ref.SignalGen`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
             pub base_id: crate::Dict::FwIdType,
         }
         impl SignalGen {}
-        /// An instance of `Ref.TypeDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
             pub base_id: crate::Dict::FwIdType,
@@ -758,7 +737,6 @@ pub mod Tlm {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Svc.CommandDispatcher`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
             pub base_id: crate::Dict::FwIdType,
@@ -768,7 +746,6 @@ pub mod Tlm {
             #[fprime_telemetry(offset = 0x0)]
             pub fn CommandsDispatched(&self) -> (u32, crate::Dict::Fw::TimeValue) {}
         }
-        /// An instance of `Svc.EventManager`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
             pub base_id: crate::Dict::FwIdType,
@@ -780,13 +757,11 @@ pub mod Tlm {
                 &self,
             ) -> (crate::Dict::FwSizeType, crate::Dict::Fw::TimeValue) {}
         }
-        /// An instance of `Svc.Health`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
             pub base_id: crate::Dict::FwIdType,
         }
         impl Health {}
-        /// An instance of `Svc.WasmSequencer`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
             pub base_id: crate::Dict::FwIdType,
@@ -826,25 +801,16 @@ pub mod Tlm {
         }
     }
     pub struct CdhCore_Instances {
-        /// `CdhCore.cmdDisp`, an instance of `Svc.CommandDispatcher`.
         pub cmdDisp: crate::Tlm::Svc::CommandDispatcher,
-        /// `CdhCore.events`, an instance of `Svc.EventManager`.
         pub events: crate::Tlm::Svc::EventManager,
-        /// `CdhCore.health`, an instance of `Svc.Health`.
         pub health: crate::Tlm::Svc::Health,
     }
     pub struct Ref_Instances {
-        /// `Ref.SG1`, an instance of `Ref.SignalGen`.
         pub SG1: crate::Tlm::Ref::SignalGen,
-        /// `Ref.dpDemo`, an instance of `Ref.DpDemo`.
         pub dpDemo: crate::Tlm::Ref::DpDemo,
-        /// `Ref.recvBuffComp`, an instance of `Ref.RecvBuff`.
         pub recvBuffComp: crate::Tlm::Ref::RecvBuff,
-        /// `Ref.typeDemo`, an instance of `Ref.TypeDemo`.
         pub typeDemo: crate::Tlm::Ref::TypeDemo,
-        /// `Ref.wasmSeq`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq: crate::Tlm::Svc::WasmSequencer,
-        /// `Ref.wasmSeq2`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq2: crate::Tlm::Svc::WasmSequencer,
     }
     pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
@@ -891,13 +857,11 @@ pub mod Prm {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Ref.DpDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct DpDemo {
             pub base_id: crate::Dict::FwIdType,
         }
         impl DpDemo {}
-        /// An instance of `Ref.RecvBuff`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct RecvBuff {
             pub base_id: crate::Dict::FwIdType,
@@ -907,13 +871,11 @@ pub mod Prm {
             #[fprime_parameter(offset = 0x0)]
             pub fn parameter1(&self) -> u32 {}
         }
-        /// An instance of `Ref.SignalGen`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct SignalGen {
             pub base_id: crate::Dict::FwIdType,
         }
         impl SignalGen {}
-        /// An instance of `Ref.TypeDemo`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct TypeDemo {
             pub base_id: crate::Dict::FwIdType,
@@ -929,25 +891,21 @@ pub mod Prm {
         use fprime_core::*;
         #[allow(unused_imports)]
         use super::{FwOpcodeType, __SCRATCH, __SCRATCH_SIZE, __TIME, __TIME_SIZE};
-        /// An instance of `Svc.CommandDispatcher`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct CommandDispatcher {
             pub base_id: crate::Dict::FwIdType,
         }
         impl CommandDispatcher {}
-        /// An instance of `Svc.EventManager`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct EventManager {
             pub base_id: crate::Dict::FwIdType,
         }
         impl EventManager {}
-        /// An instance of `Svc.Health`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct Health {
             pub base_id: crate::Dict::FwIdType,
         }
         impl Health {}
-        /// An instance of `Svc.WasmSequencer`: its base ID, from which each item's ID is an offset.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct WasmSequencer {
             pub base_id: crate::Dict::FwIdType,
@@ -984,25 +942,16 @@ pub mod Prm {
         }
     }
     pub struct CdhCore_Instances {
-        /// `CdhCore.cmdDisp`, an instance of `Svc.CommandDispatcher`.
         pub cmdDisp: crate::Prm::Svc::CommandDispatcher,
-        /// `CdhCore.events`, an instance of `Svc.EventManager`.
         pub events: crate::Prm::Svc::EventManager,
-        /// `CdhCore.health`, an instance of `Svc.Health`.
         pub health: crate::Prm::Svc::Health,
     }
     pub struct Ref_Instances {
-        /// `Ref.SG1`, an instance of `Ref.SignalGen`.
         pub SG1: crate::Prm::Ref::SignalGen,
-        /// `Ref.dpDemo`, an instance of `Ref.DpDemo`.
         pub dpDemo: crate::Prm::Ref::DpDemo,
-        /// `Ref.recvBuffComp`, an instance of `Ref.RecvBuff`.
         pub recvBuffComp: crate::Prm::Ref::RecvBuff,
-        /// `Ref.typeDemo`, an instance of `Ref.TypeDemo`.
         pub typeDemo: crate::Prm::Ref::TypeDemo,
-        /// `Ref.wasmSeq`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq: crate::Prm::Svc::WasmSequencer,
-        /// `Ref.wasmSeq2`, an instance of `Svc.WasmSequencer`.
         pub wasmSeq2: crate::Prm::Svc::WasmSequencer,
     }
     pub const CdhCore: CdhCore_Instances = CdhCore_Instances {
